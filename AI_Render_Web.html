@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>AI Render Web</title>
+<meta name="claude:search" content="Ứng dụng web render ảnh kiến trúc bằng AI Gemini: tải ảnh model hoặc phác thảo, chọn thiết lập nội thất, ngoại thất, cảnh quan, quy hoạch rồi render. Có tạo góc nhìn mới từ một ảnh, nâng cấp ảnh, mặt bằng 2D sang 3D, chỉnh vùng, lịch sử và preset.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#eaf3fc; --panel:#ffffff; --panel2:#f4f9ff; --field:#f6faff; --line:#cfe0f2; --line2:#b7d1ec;
+  --text:#16304d; --muted:#5c7591; --muted2:#7d93ab; --accent:#3d8fe0; --accent2:#2c78c8; --deep:#2a6fb8;
+  --btn:#eef5fd; --btnh:#e0edfb; --error:#d9534f; --ok:#2fa36b; --warn:#b7791f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 Inter,"Segoe UI",Arial,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer} button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+.app{display:grid;grid-template-rows:56px 1fr;height:100vh}
+/* Header */
+header{display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 1px 8px #2a6fb812}
+.brand{display:flex;align-items:center;gap:10px;min-width:230px}
+.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#3d8fe0,#2c6fc0);display:grid;place-items:center}
+.brand b{font-size:16px;font-weight:800;letter-spacing:-.3px;display:block;line-height:1.1}
+.brand small{color:var(--muted);font-size:11px}
+.modes{flex:1;display:flex;justify-content:center;gap:8px}
+.modes button{min-width:150px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-weight:700;font-size:12px;letter-spacing:.6px;color:var(--muted)}
+.modes button:hover{background:var(--btnh)}
+.modes button.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 12px #3d8fe044}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 11px;background:var(--btn);border:1px solid var(--line);border-radius:30px;color:var(--muted);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--error)} .pill.ok .dot{background:var(--ok)}
+.btn{white-space:nowrap;border:1px solid var(--line);border-radius:8px;background:var(--btn);padding:6px 11px;font-weight:600;font-size:12px}
+.btn:hover:not(:disabled){background:var(--btnh);border-color:#7fb2e6}
+.btn.blue{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.blue:hover:not(:disabled){background:var(--accent2)}
+.btn.sm{padding:4px 8px;font-size:11.5px}
+.btn.on{border-color:var(--accent);color:var(--accent2);background:#e3f0fd}
+.link{border:0;background:none;color:var(--accent2);padding:2px;font-size:12px}
+/* Columns */
+.cols{display:grid;grid-template-columns:350px 200px minmax(0,1fr) 250px;min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);min-height:0;display:flex;flex-direction:column}
+aside.hist{border-right:0;border-left:1px solid var(--line)}
+.scroll{flex:1;overflow-y:auto;padding:12px 14px}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px}
+.sechead h3{margin:0;font-size:12.5px;font-weight:800;letter-spacing:.7px;color:var(--deep);text-transform:uppercase}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:var(--panel2)}
+.box h4{margin:0 0 6px;font-size:11.5px;font-weight:800;letter-spacing:.6px;color:var(--deep);text-transform:uppercase}
+label.f{display:block;font-size:11.5px;color:var(--muted);margin:9px 0 4px;text-transform:uppercase;letter-spacing:.3px}
+select,input[type=text],input[type=password],textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:7px 9px;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:58px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.tile{position:relative;aspect-ratio:1/0.95;border:1px dashed var(--line2);border-radius:12px;background:var(--field) center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;cursor:pointer;overflow:hidden}
+.tile:hover{border-color:var(--accent)}
+.tile .plus{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:30px;font-weight:300;color:var(--accent)}
+.tile.has{border-style:solid}
+.tile.has .plus{display:none}
+.tile .cap{width:100%;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.4px;padding:6px 4px;background:#ffffffd9;color:var(--deep)}
+.tile .acts{position:absolute;top:5px;right:5px;display:none;gap:4px}
+.tile.has .acts{display:flex}
+.tile .acts button{width:24px;height:24px;border-radius:50%;border:0;background:#16304dcc;color:#fff;font-size:12px;padding:0}
+.typegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.typegrid button{padding:9px 4px;border-radius:9px;border:1px solid var(--line);background:var(--btn);font-weight:700;font-size:12px;color:var(--muted)}
+.typegrid button.on{border-color:var(--accent);background:#e3f0fd;color:var(--accent2)}
+pre.final{white-space:pre-wrap;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px;font:11px/1.5 Consolas,monospace;color:#34506f;max-height:220px;overflow:auto;margin:4px 0 0}
+.foot{border-top:1px solid var(--line);padding:10px 14px;display:grid;grid-template-columns:118px 1fr;gap:8px;background:var(--panel)}
+.res{border:1px solid var(--line);border-radius:10px;background:var(--btn);padding:4px 6px;display:flex;flex-direction:column;justify-content:center}
+.res select{border:0;background:none;padding:2px;font-weight:800;color:var(--deep)}
+.res small{font-size:10.5px;color:var(--muted);padding-left:3px}
+.go{border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:800;font-size:16px;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 14px #3d8fe044}
+.go:hover:not(:disabled){background:var(--accent2)}
+.go small{display:block;font-size:10.5px;font-weight:600;opacity:.85;letter-spacing:0}
+/* Scenes */
+.scenehead{padding:10px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
+.scenehead .title{display:flex;align-items:center;justify-content:space-between}
+.scenehead .title b{font-size:14px;letter-spacing:1px;color:var(--deep)}
+.scenes{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+.scene{border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:var(--field)}
+.scene:hover{border-color:#7fb2e6}
+.scene.on{border-color:var(--accent);box-shadow:0 0 0 2px #3d8fe033}
+.scene .img{aspect-ratio:16/9;background:#dbeafb center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--muted2);font-size:10.5px}
+.scene .nm{padding:4px 7px;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aspectbox{border-top:1px solid var(--line);padding:8px 10px}
+.aspectbox h5{margin:0 0 6px;font-size:10.5px;letter-spacing:.6px;color:var(--deep);text-align:center}
+.agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.agrid button{padding:5px 0;border-radius:6px;border:1px solid var(--line);background:var(--btn);font-size:11px;font-weight:600}
+.agrid button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+/* Viewer */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vtool{display:flex;align-items:center;gap:5px;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:nowrap;overflow-x:auto}
+.vtool .btn{flex-shrink:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;background:var(--field)}
+.seg button{border:0;background:none;border-radius:7px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg button.on{background:var(--accent);color:#fff}
+.sp{flex:1}
+.viewer{flex:1;position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#ffffff,#e3eefa)}
+.stage{position:relative;box-shadow:0 8px 30px #16304d26;background:#fff}
+.stage img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.5;cursor:crosshair;touch-action:none}
+.cmp-top{position:absolute;inset:0;overflow:hidden}
+.cmp-handle{position:absolute;top:0;bottom:0;width:2px;background:#fff;cursor:ew-resize;box-shadow:0 0 6px #0005}
+.cmp-handle:after{content:"◀ ▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#16304d;font-size:10px;padding:5px 6px;border-radius:99px;white-space:nowrap;box-shadow:0 2px 6px #0003}
+.cmp-label{position:absolute;top:8px;padding:2px 8px;font-size:11px;background:#16304dcc;color:#fff;border-radius:4px}
+.empty{width:min(560px,80%);aspect-ratio:16/9;border:1px dashed var(--line2);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);background:#ffffffaa;text-align:center}
+.empty b{color:var(--text);font-size:15px}
+.brush{position:absolute;border:1.5px solid #fff;border-radius:50%;pointer-events:none;mix-blend-mode:difference;display:none}
+.busy{position:absolute;inset:0;background:#eaf3fcd9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:5}
+.busy.show{display:flex}
+.arrows{font-size:22px;font-weight:800;color:var(--accent);letter-spacing:6px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.timer{font:700 26px ui-monospace,Consolas,monospace;color:var(--deep)}
+.editbar{display:none;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);background:var(--panel)}
+.editbar.show{display:flex}
+.editbar input[type=text]{flex:1}
+.info{display:flex;gap:14px;align-items:center;padding:5px 12px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:11.5px;min-height:28px}
+.info .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic}
+/* History */
+.hhead{padding:10px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.hhead b{font-size:14px;letter-spacing:1px;color:var(--deep)}
+.count{min-width:22px;text-align:center;border:1px solid var(--line);border-radius:6px;font-size:11px;padding:1px 5px;font-weight:700}
+.hlist{flex:1;overflow-y:auto;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:7px;align-content:start}
+.hitem{position:relative;aspect-ratio:1/1;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--field);cursor:pointer}
+.hitem:hover{border-color:#7fb2e6}
+.hitem.active{border-color:var(--accent);box-shadow:0 0 0 2px #3d8fe033}
+.hitem img{width:100%;height:100%;object-fit:cover;display:block}
+.hitem .ph{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted2);font-size:11px}
+.hitem .tag{position:absolute;left:4px;bottom:4px;font-size:9.5px;background:#16304dcc;color:#fff;padding:1px 5px;border-radius:3px}
+.hitem .star{position:absolute;top:3px;right:5px;color:#f5b301;font-size:14px;text-shadow:0 0 3px #0006}
+.hfoot{border-top:1px solid var(--line);padding:8px 10px;font-size:10.5px;color:var(--muted2);text-align:center}
+.menu{position:fixed;z-index:40;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #16304d33;padding:5px;min-width:220px;display:none}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:7px;font-size:12.5px}
+.menu button:hover{background:var(--btnh)}
+.menu button.danger{color:var(--error)}
+/* Modals */
+.modal{position:fixed;inset:0;background:#16304d66;display:none;align-items:center;justify-content:center;z-index:30}
+.modal.show{display:flex}
+.dlg{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 22px;width:520px;max-width:94vw;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #16304d40}
+.dlg h3{margin:0 0 6px;font-size:16px;color:var(--deep)}
+.dlg p{color:var(--muted);font-size:12.5px;margin:6px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.plist{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:320px;overflow:auto}
+.pitem{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--field)}
+.pitem .n{flex:1;min-width:0} .pitem b{display:block;font-size:13px} .pitem small{color:var(--muted2);font-size:11px}
+.mlist{margin-top:10px;max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;display:none}
+.mlist div{padding:2px 0;cursor:pointer} .mlist div:hover{color:var(--accent2)}
+.annot{width:min(1100px,96vw)}
+.annot-wrap{position:relative;background:#e3eefa;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;height:62vh}
+#annCanvas{max-width:100%;max-height:100%;cursor:crosshair;touch-action:none}
+.notes{margin:8px 0 0;padding-left:20px;font-size:12.5px;max-height:120px;overflow:auto}
+.scene{position:relative;flex-shrink:0}
+.scene .ck{position:absolute;top:5px;left:5px;width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--line2);display:none;align-items:center;justify-content:center;font-size:13px;color:#fff}
+.batchmode .scene .ck{display:flex}
+.scene.picked .ck{background:var(--accent);border-color:var(--accent)}
+.scene .ord{position:absolute;top:5px;right:5px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;border-radius:10px;padding:0 6px;display:none}
+.batchmode .scene.picked .ord{display:block}
+.batchbar{padding:8px 10px;border-top:1px solid var(--line);display:none;gap:6px;flex-direction:column;background:#f4f9ff}
+.batchmode .batchbar{display:flex}
+.vgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+.vprev{background:#0b1726;border-radius:10px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+.vprev video,.vprev img{width:100%;height:100%;object-fit:contain;background:#0b1726}
+.vlist{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;margin-top:8px}
+.vitem{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--field);cursor:pointer;font-size:12px}
+.vitem:hover{border-color:#7fb2e6}
+.vitem .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chipsel{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.chipsel button{border:1px solid var(--line);background:var(--btn);border-radius:16px;padding:3px 9px;font-size:11.5px}
+.chipsel button:hover{border-color:var(--accent)}
+.warnbox{background:#fff7e6;border:1px solid #f3d29a;color:#8a5a00;border-radius:8px;padding:7px 10px;font-size:12px;margin-top:8px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel2);margin-top:8px}
+.switch b{font-size:13px} .switch small{display:block;color:var(--muted);font-size:11.5px}
+.vrow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--field);font-size:12.5px;cursor:pointer;flex-shrink:0}
+.vrow:hover{border-color:#7fb2e6}
+.vrow.on{border-color:var(--accent);background:#e3f0fd}
+.vrow input{width:16px;height:16px;accent-color:var(--accent)}
+.vrow small{margin-left:auto;font-size:10.5px;color:var(--muted2)}
+.vrow small.risk{color:#b7791f}
+.viewer.drag::after{content:"Thả ảnh vào đây";position:absolute;inset:14px;border:3px dashed var(--accent);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:var(--accent2);background:#eaf3fccc;z-index:6}
+.legacy{display:none!important}
+@media(max-width:1100px){.cols{grid-template-columns:320px 190px minmax(0,1fr)}.cols aside.hist{display:none}}
+@media(max-width:820px){html,body{overflow:auto;height:auto}.app{height:auto;grid-template-rows:auto auto}.app *{min-width:0}
+header{flex-wrap:wrap;height:auto;padding:8px 10px;gap:8px}.brand{min-width:0;flex:1}.modes{order:3;flex:1 1 100%;justify-content:stretch;gap:5px}.modes button{flex:1;min-width:0;padding:8px 4px;font-size:11px;letter-spacing:0}
+.cols{grid-template-columns:minmax(0,1fr)}.cols aside{border-right:0;border-bottom:1px solid var(--line)}.cols aside.hist{display:flex}.scroll{overflow:visible}
+main{order:-1}.viewer{min-height:56vh}.vtool{flex-wrap:wrap}.scenes{max-height:340px}.hlist{max-height:420px}.foot{position:sticky;bottom:0;z-index:4}.dlg{padding:16px}.vgrid{grid-template-columns:1fr}}
+.fsteps{display:grid;gap:10px}
+.fstep{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+.fstep .no{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.fstep b{display:block;font-size:13px;margin-bottom:4px}
+.fdrop{border:2px dashed var(--line2);border-radius:10px;padding:14px;text-align:center;color:var(--muted);font-size:12.5px;margin-top:6px;background:#fff}
+.fdrop.drag{border-color:var(--accent);background:#e3f0fd;color:var(--accent2)}
+.toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:50;align-items:center}
+.toast{background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);padding:8px 14px;border-radius:8px;max-width:660px;box-shadow:0 6px 20px #16304d33;font-size:12.5px}
+.toast.err{border-left-color:var(--error)}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">
+    <div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20V10l6-5 6 5v10z"/><path d="M18 3l.9 2.1L21 6l-2.1.9L18 9l-.9-2.1L15 6l2.1-.9z" fill="#fff"/></svg></div>
+    <div><b>AI Render Web</b><small id="ver">Gemini API</small></div>
+  </div>
+  <nav class="modes" id="modes">
+    <button data-v="render">RENDER AI</button>
+    <button data-v="upscale">NÂNG CẤP ẢNH</button><button data-v="plan">MẶT BẰNG 2D → 3D</button>
+  </nav>
+  <span class="pill" id="keyPill"><span class="dot"></span><span id="keyText">Chưa có API key</span></span>
+  <button class="btn" id="btnSettings">⚙ Cài đặt</button>
+</header>
+
+<div class="cols">
+  <!-- COL 1: settings -->
+  <aside>
+    <div class="scroll" id="settingsScroll">
+      <div class="sechead"><h3 id="settingsTitle">Thiết lập render</h3>
+        <div class="row"><button class="btn sm" id="btnSavePreset">Lưu Preset</button><button class="btn sm" id="btnPresets">Thư viện</button></div></div>
+      <div class="tiles">
+        <div class="tile" id="srcTile" title="Bấm để tải ảnh từ máy"><span class="plus">+</span>
+          <div class="acts"><button id="srcClear" title="Bỏ ảnh">✕</button></div><div class="cap" id="srcCap">TẢI ẢNH RENDER</div></div>
+        <div class="tile" id="refTile" title="Bấm để chọn ảnh tham chiếu"><span class="plus">+</span>
+          <div class="acts"><button id="refAnnot" title="Ghi chú lên ảnh">✎</button><button id="refClear" title="Bỏ ảnh">✕</button></div><div class="cap">ẢNH THAM CHIẾU</div></div>
+      </div>
+      <div class="box" id="refBox"><h4>Ảnh tham chiếu</h4>
+        <select id="refMode"></select>
+        <input type="text" id="refCustom" placeholder="Mô tả cách dùng ảnh tham chiếu…" style="margin-top:6px" hidden>
+      </div>
+      <div id="modeHint" class="box" hidden></div>
+      <div id="typeWrap"><div class="sechead" style="margin-top:4px"><h3>Chọn loại render</h3></div>
+        <div class="typegrid" id="typeGrid"></div></div>
+      <div id="fieldsHost"></div>
+      <div class="box">
+        <label class="f" style="margin-top:0">Mô tả bổ sung</label>
+        <textarea id="extra" placeholder="VD: sàn gỗ sồi sáng, rèm voan trắng, ngoài cửa sổ là vườn nhiệt đới…"></textarea>
+        <label class="f">Nhập prompt mới (thay prompt tự động)</label>
+        <textarea id="override" placeholder="Để trống để dùng prompt tự động từ các thiết lập."></textarea>
+        <label class="f">Điều không mong muốn</label>
+        <textarea id="negative" style="min-height:44px" placeholder="VD: chữ, watermark, méo hình, thêm cửa sổ…"></textarea>
+        <label class="f">Prompt cuối cùng</label>
+        <pre class="final" id="finalPrompt"></pre>
+        <div class="hint" style="font-size:11px;color:var(--muted2);margin-top:4px">Tự cập nhật theo các thiết lập phía trên.</div>
+      </div>
+      <div class="box"><h4>Model Gemini</h4>
+        <select id="model"></select>
+        <input type="text" id="customModel" placeholder="vd: gemini-3-pro-image" style="margin-top:6px" hidden>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="res"><select id="size"><option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option></select><small id="costText">Độ phân giải</small></div>
+      <button class="go" id="btnGo"><span><span id="goText">RENDER AI</span><small id="goSub">Ctrl + Enter</small></span><span>→</span></button>
+    </div>
+  </aside>
+
+  <!-- COL 2: góc nhìn mới -->
+  <aside>
+    <div class="scenehead">
+      <div class="title"><b>GÓC NHÌN MỚI</b></div>
+      <div class="hint" style="font-size:11px;color:var(--muted)">Từ ảnh đang xem, tạo thêm các góc nhìn khác của cùng công trình. Phần không thấy trong ảnh gốc là do AI tự suy ra.</div>
+    </div>
+    <div class="scenes" id="viewList"></div>
+    <div class="batchbar" style="display:flex">
+      <textarea id="viewCustom" style="min-height:40px;font-size:12px" placeholder="Góc tự mô tả, vd: nhìn từ ban công tầng 2 xuống sân vườn"></textarea>
+      <div class="seg" id="viewFree" style="width:100%"><button data-v="safe" style="flex:1">Thận trọng</button><button data-v="free" style="flex:1">Tự do</button></div>
+      <label class="hint" style="display:flex;gap:6px;align-items:flex-start;font-size:11.5px;cursor:pointer"><input type="checkbox" id="viewAnchor" checked> Các góc sau đồng bộ theo góc đầu tiên</label>
+      <button class="btn blue" id="btnViewsGo">Tạo 0 góc nhìn</button>
+      <div class="hint" style="font-size:10.5px;color:var(--muted2)" id="viewsCost"></div>
+    </div>
+    <div class="aspectbox">
+      <h5>TỈ LỆ KHUNG HÌNH</h5>
+      <div class="agrid" id="aspectGrid"></div>
+    </div>
+    <div class="legacy">
+      <div id="sceneList"></div><div id="batchBar"></div><button id="btnScenePrev"></button><button id="btnSceneNew"></button><button id="btnSceneUpd"></button>
+      <button id="btnBatch"></button><button id="batchAll"></button><button id="batchNone"></button><input type="checkbox" id="batchAnchor"><button id="btnBatchGo"></button><div id="batchCost"></div>
+      <input type="checkbox" id="showFrame">
+    </div>
+  </aside>
+
+  <!-- COL 3: viewer -->
+  <main>
+    <div class="vtool">
+      <div class="seg" id="viewMode"><button data-v="source">Ảnh gốc</button><button data-v="result">AI Render</button><button data-v="compare">So sánh</button></div>
+      <button class="btn sm" id="btnCapture" title="Tải ảnh model / phác thảo / ảnh render lên (hoặc kéo thả, dán Ctrl+V)">📂 Tải ảnh</button>
+      <span class="sp"></span>
+      <button class="btn sm" id="btnEdit" title="Tô vùng cần sửa hoặc sửa cả ảnh bằng lời">🖌 Sửa</button>
+      <button class="btn sm" id="btnVideo" title="Tạo video từ ảnh đang xem" hidden>🎬 Video</button>
+      <button class="btn sm" id="btnFlow" title="Làm bằng Google Flow (dùng credit Flow của gói Google AI thay vì tiền API)">🌊 Flow</button>
+      <button class="btn sm" id="btnUseResult" title="Dùng kết quả làm ảnh nguồn">↺ Làm nguồn</button>
+      <button class="btn sm" id="btnSave" title="Lưu ảnh kết quả">💾 Lưu</button>
+    </div>
+    <div class="viewer" id="viewer">
+      <div class="empty" id="empty"><b>Chưa có ảnh</b><span>Tải ảnh chụp model (SketchUp, Revit, Rhino…), phác thảo tay hoặc ảnh render.<br>Có thể kéo thả ảnh vào đây hoặc dán bằng Ctrl+V.</span><button class="btn blue" id="btnCapture2">Tải ảnh lên</button></div>
+      <div class="stage" id="stage" hidden>
+        <img id="imgMain" alt="">
+        <div class="cmp-top" id="cmpTop" hidden><img id="imgCmp" alt=""></div>
+        <div class="cmp-handle" id="cmpHandle" hidden></div>
+        <span class="cmp-label" id="cmpL" style="left:8px" hidden>Ảnh gốc</span>
+        <span class="cmp-label" id="cmpR" style="right:8px" hidden>AI Render</span>
+        <canvas id="mask" hidden></canvas>
+      </div>
+      <div class="brush" id="brush"></div>
+      <div class="busy" id="busy"><div class="arrows">→ → →</div><div id="busyLabel">Đang chuẩn bị…</div><div class="timer" id="timer">00:00</div><button class="btn" id="btnStop">STOP</button></div>
+    </div>
+    <div class="editbar" id="editbar">
+      <span class="hint">Cọ</span><input type="range" id="brushSize" min="6" max="200" value="40" style="width:100px">
+      <button class="btn sm" id="btnEraser">Tẩy</button><button class="btn sm" id="btnUndo">↶</button><button class="btn sm" id="btnClearMask">Xóa vùng</button>
+      <input type="text" id="editPrompt" placeholder="Mô tả thay đổi. Không tô vùng = sửa cả ảnh.">
+      <button class="btn blue sm" id="btnApplyEdit">Áp dụng</button>
+    </div>
+    <div class="info"><span id="infoMeta">Sẵn sàng</span><span class="t" id="infoText"></span></div>
+  </main>
+
+  <!-- COL 4: history -->
+  <aside class="hist">
+    <div class="hhead"><b>HISTORY</b><button class="btn sm legacy" id="btnFolder">📁</button>
+      <button class="btn sm" id="btnFav" title="Chỉ hiện ảnh yêu thích">★</button><span class="sp"></span><span class="count" id="hcount">0</span></div>
+    <div class="hlist" id="hlist"></div>
+    <div class="hfoot">Bấm để mở và so sánh với ảnh gốc.<br>Chuột phải: render lại, làm tham chiếu, lưu, xóa.</div>
+  </aside>
+</div>
+</div>
+
+<!-- context menu -->
+<div class="menu" id="menu">
+  <button data-a="open">Mở ảnh này</button>
+  <button data-a="source">Dùng ảnh này để render lại</button>
+  <button data-a="reference">Dùng ảnh này làm ảnh tham chiếu</button>
+  <button data-a="fav">Thêm / bỏ yêu thích ★</button>
+  <button data-a="save">Lưu ảnh này về vị trí khác</button>
+  <button data-a="delete" class="danger">Xóa ảnh này</button>
+</div>
+
+<!-- Settings -->
+<div class="modal" id="mSettings"><div class="dlg">
+  <h3>Cài đặt</h3>
+  <p>Lấy API key tại <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> <button class="link legacy" id="keyLink"></button>. Ảnh được gửi thẳng từ trình duyệt của bạn tới Google; key chỉ lưu trong trình duyệt này, không gửi đi nơi nào khác.</p>
+  <label class="f">API key <span id="curKey"></span></label>
+  <div class="row"><input type="password" id="keyInput" placeholder="Dán API key (AIza…)" autocomplete="off" style="flex:1"><button class="btn sm" id="keyEye">👁</button></div>
+  <div class="row" style="margin-top:10px"><button class="btn blue" id="keySave">Lưu key</button><button class="btn" id="keyTest">Kiểm tra & tải danh sách model</button><span class="sp"></span><button class="link" id="keyClear" style="color:var(--error)">Xóa key</button></div>
+  <div class="mlist" id="mlist"></div>
+  <label class="f" style="margin-top:14px">Tính năng mở rộng</label>
+  <div class="switch"><div><b>Tạo video từ ảnh render</b><small>Gemini Omni Flash · tính phí theo giây video, cao hơn nhiều so với ảnh</small></div><input type="checkbox" id="optVideo" style="width:18px;height:18px"></div>
+  <div id="videoModelRow" hidden><label class="f">Model video</label><input type="text" id="videoModel" placeholder="gemini-omni-1.1-flash"></div>
+  <label class="f" style="margin-top:14px">Dữ liệu trong trình duyệt</label>
+  <div class="row"><button class="btn sm" id="btnExportPresets">Xuất Preset</button><button class="btn sm" id="btnImportPresets">Nhập Preset</button><button class="btn sm" id="btnClearHistory" style="color:var(--error)">Xóa lịch sử</button></div>
+  <input type="file" id="presetFile" accept="application/json,.json" hidden>
+  <input type="text" id="histDir" class="legacy"><button id="btnChangeDir" class="legacy"></button>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--accent2);font-size:12.5px">Cách chạy và chia sẻ trang này</summary>
+    <p>Mở file bằng Chrome hoặc Edge. Nếu báo không kết nối được tới Gemini khi mở trực tiếp, hãy đưa file lên hosting miễn phí như GitHub Pages hoặc Netlify Drop (kéo thả file là có đường dẫn), hoặc chạy máy chủ cục bộ: mở thư mục chứa file và gõ <code>python -m http.server</code> rồi vào <code>http://localhost:8000</code>.</p>
+    <p>Người khác dùng trang của bạn sẽ phải nhập API key của chính họ. Lịch sử và Preset chỉ nằm trong trình duyệt của từng người.</p>
+  </details>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>Đóng</button></div>
+</div></div>
+
+<!-- Save preset -->
+<div class="modal" id="mSavePreset"><div class="dlg" style="width:420px">
+  <h3>Lưu Preset</h3><p>Lưu toàn bộ thông số trong bảng Thiết lập để dùng lại.</p>
+  <input type="text" id="presetName" placeholder="Tên Preset, vd: Nội thất Japandi chiều">
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Hủy</button><button class="btn blue" id="presetSave">Lưu Preset</button></div>
+</div></div>
+
+<!-- Preset library -->
+<div class="modal" id="mPresets"><div class="dlg">
+  <h3>Thư viện Preset</h3><p id="presetDir"></p>
+  <div class="plist" id="plist"></div>
+  <div class="row" style="justify-content:space-between"><button class="btn" id="presetNew">＋ Preset mới</button><button class="btn" data-close>Đóng</button></div>
+</div></div>
+
+<!-- Annotate reference -->
+<div class="modal" id="mAnnot"><div class="dlg annot">
+  <h3>Ghi chú trên ảnh tham chiếu</h3>
+  <div class="row" style="margin-bottom:8px">
+    <div class="seg" id="annTool"><button data-v="text">Ghi chú chữ</button><button data-v="rect">Ghi chú theo vùng</button></div>
+    <span class="hint" style="font-size:12px;color:var(--muted)">Màu</span><input type="color" id="annColor" value="#e53935" style="width:36px;height:28px;border:0;background:none;padding:0">
+    <span class="hint" style="font-size:12px;color:var(--muted)">Cỡ chữ</span><input type="range" id="annSize" min="14" max="72" value="28" style="width:100px">
+    <label class="hint" style="display:flex;gap:5px;align-items:center;font-size:12px"><input type="checkbox" id="annFill" checked> Phủ màu vùng</label>
+    <span class="sp"></span><button class="btn sm" id="annUndo">↶ Hoàn tác</button><button class="btn sm" id="annClear">Xóa hết</button>
+  </div>
+  <div class="annot-wrap"><canvas id="annCanvas"></canvas></div>
+  <ol class="notes" id="annList"></ol>
+  <div class="row" style="justify-content:space-between;margin-top:10px">
+    <label class="hint" style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" id="annToPrompt" checked> Đưa ghi chú vào prompt cuối cùng</label>
+    <div class="row"><button class="btn" data-close>Hủy</button><button class="btn blue" id="annApply">ÁP DỤNG</button></div>
+  </div>
+</div></div>
+<!-- Video -->
+<div class="modal" id="mVideo"><div class="dlg" style="width:980px">
+  <h3>Tạo video từ ảnh</h3>
+  <div class="vgrid">
+    <div>
+      <div class="vprev" id="vPrev"><img id="vSrcImg" alt=""><video id="vPlayer" controls hidden></video></div>
+      <div class="row" style="margin-top:8px"><span class="hint" id="vInfo" style="flex:3;font-size:12px;color:var(--muted)">Ảnh đầu vào: ảnh đang xem trong khung</span>
+        <button class="btn sm" id="vSave" disabled style="flex:0">💾 Lưu video</button><button class="btn sm legacy" id="vFolder">📁</button></div>
+      <div class="vlist" id="vList"></div>
+    </div>
+    <div>
+      <label class="f" style="margin-top:0">Chuyển động camera</label>
+      <div class="chipsel" id="vPresets"></div>
+      <label class="f">Mô tả chuyển động (tiếng Việt hoặc tiếng Anh)</label>
+      <textarea id="vPrompt" style="min-height:96px"></textarea>
+      <div class="row">
+        <div><label class="f">Tỉ lệ</label><select id="vAspect"><option value="16:9">16:9 ngang</option><option value="9:16">9:16 dọc</option></select></div>
+        <div><label class="f">Độ phân giải</label><select id="vRes"><option value="360p">360p</option><option value="720p" selected>720p</option><option value="1080p">1080p</option><option value="4k">4K</option></select></div>
+      </div>
+      <label class="check" style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px"><input type="checkbox" id="vKeep" checked> Giữ nguyên kiến trúc, không biến dạng công trình</label>
+      <div class="warnbox">Video dài khoảng 3–10 giây, tính phí theo giây (cao hơn ảnh nhiều lần). 1080p và 4K được phóng từ 720p. Thường mất 1–5 phút.</div>
+      <button class="btn blue" id="vGo" style="width:100%;margin-top:10px;padding:10px">🎬 TẠO VIDEO</button>
+      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-close>Đóng</button></div>
+    </div>
+  </div>
+</div></div>
+<!-- Flow -->
+<div class="modal" id="mFlow"><div class="dlg" style="width:720px">
+  <h3>Làm bằng Google Flow</h3>
+  <p>Dùng credit Flow trong gói Google AI của bạn thay cho tiền API. Flow không có API nên các bước 2–4 làm bằng tay, mỗi lần khoảng 30 giây.</p>
+  <div class="fsteps">
+    <div class="fstep"><span class="no">1</span><div><b>Lưu ảnh đầu vào ra máy</b>
+      <div class="row"><button class="btn" id="fSave">💾 Lưu ảnh nguồn + tham chiếu</button><span class="hint" id="fSaveInfo" style="font-size:12px;color:var(--muted)"></span></div></div></div>
+    <div class="fstep"><span class="no">2</span><div><b>Chép prompt</b>
+      <div class="seg" id="fKind" style="margin-bottom:6px"><button data-v="image">Prompt ảnh</button><button data-v="video">Prompt video</button></div>
+      <textarea id="fPrompt" style="min-height:120px;font:12px/1.5 Consolas,monospace"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn blue" id="fCopy">📋 Chép prompt</button><span class="hint" style="font-size:11.5px;color:var(--muted2)">Prompt ảnh lấy từ khung "Prompt cuối cùng". Bạn có thể sửa trước khi chép.</span></div></div></div>
+    <div class="fstep"><span class="no">3</span><div><b>Mở Flow, tải ảnh lên, dán prompt và tạo</b>
+      <button class="btn" id="fOpen">🌊 Mở Google Flow</button>
+      <div class="hint" style="font-size:11.5px;color:var(--muted2);margin-top:4px">labs.google/fx/tools/flow · nên dùng Chrome, đăng nhập tài khoản có gói Google AI.</div></div></div>
+    <div class="fstep"><span class="no">4</span><div><b>Nhập kết quả từ Flow</b>
+      <div class="fdrop" id="fDrop">Kéo thả ảnh (PNG/JPG/WEBP) hoặc video (MP4) tải từ Flow vào đây<br><button class="btn sm" id="fImport" style="margin-top:6px">Chọn tệp…</button></div>
+      <div class="hint" style="font-size:11.5px;color:var(--muted2);margin-top:4px">Ảnh sẽ thành kết quả (so sánh, chỉnh sửa, góc nhìn mới) và vào History; video vào danh sách video.</div></div></div>
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Đóng</button></div>
+</div></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ===== AI Render Web — cầu nối thay cho Ruby: gọi thẳng Gemini API từ trình duyệt =====
+(function(){
+"use strict";
+var VERSION = "1.1.0";
+var API = "https://generativelanguage.googleapis.com/v1beta";
+var DEFAULT_MODEL = "gemini-nano-banana-3", VIDEO_MODEL = "gemini-omni-1.1-flash";
+var ASPECTS = ["1:1","2:3","3:2","3:4","4:3","4:5","5:4","9:16","16:9","21:9"], SIZES = ["1K","2K","4K"];
+var LS = { key:"airw_api_key", prefs:"airw_prefs", presets:"airw_presets" };
+var MAX_HISTORY = 120;
+var st = { source:null, result:null, job:null };
+
+function emit(n, p){ setTimeout(function(){ if (window.App) window.App.receive(n, p); }, 0); }
+function lsGet(k, d){ try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function apiKey(){ return String(lsGet(LS.key, "") || "").trim(); }
+function hint(k){ return k ? "••••" + k.slice(-4) : ""; }
+function err(m){ emit("error", { message:m }); }
+function pj(t){ try { var d = JSON.parse(t); return d && typeof d === "object" ? d : {}; } catch (e) { return {}; } }
+function stamp(){ var d = new Date(), p = function(n){ return String(n).padStart(2, "0"); }; return { id:d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "_" + String(Math.floor(Math.random() * 1000)).padStart(3, "0"), text:p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes()) }; }
+
+// ---------- IndexedDB (lịch sử ảnh và video); nếu trình duyệt chặn thì giữ trong bộ nhớ ----------
+var mem = { history:[], videos:[] }, dbp = null;
+function db(){
+  if (dbp) return dbp;
+  dbp = new Promise(function(res){
+    try {
+      var rq = indexedDB.open("ai_render_web", 1);
+      rq.onupgradeneeded = function(){ var d = rq.result; if (!d.objectStoreNames.contains("history")) d.createObjectStore("history", { keyPath:"id" }); if (!d.objectStoreNames.contains("videos")) d.createObjectStore("videos", { keyPath:"id" }); };
+      rq.onsuccess = function(){ res(rq.result); }; rq.onerror = function(){ res(null); };
+    } catch (e) { res(null); }
+  });
+  return dbp;
+}
+function tx(store, mode, fn){
+  return db().then(function(d){
+    if (!d) return fn(null);
+    return new Promise(function(res, rej){ var t = d.transaction(store, mode), s = t.objectStore(store), out = fn(s); t.oncomplete = function(){ res(out && out.result !== undefined ? out.result : out); }; t.onerror = function(){ rej(t.error); }; });
+  });
+}
+function all(store){ return db().then(function(d){ if (!d) return mem[store].slice(); return new Promise(function(res){ var r = d.transaction(store).objectStore(store).getAll(); r.onsuccess = function(){ res(r.result || []); }; r.onerror = function(){ res([]); }; }); }); }
+function put(store, item){ return db().then(function(d){ if (!d) { mem[store] = mem[store].filter(function(x){ return x.id !== item.id; }); mem[store].push(item); return; } return tx(store, "readwrite", function(s){ s.put(item); }); }); }
+function get(store, id){ return db().then(function(d){ if (!d) return mem[store].filter(function(x){ return x.id === id; })[0]; return new Promise(function(res){ var r = d.transaction(store).objectStore(store).get(id); r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ res(null); }; }); }); }
+function del(store, id){ return db().then(function(d){ if (!d) { mem[store] = mem[store].filter(function(x){ return x.id !== id; }); return; } return tx(store, "readwrite", function(s){ s.delete(id); }); }); }
+
+// ---------- HTTP ----------
+function friendly(code, body, text){
+  var e = body && body.error && typeof body.error === "object" ? body.error : {}, m = String(e.message || ""), s = String(e.status || ""), h;
+  if (code === 400) h = /API key/i.test(m) ? "API key không hợp lệ." : /location|region|country/i.test(m) ? "Gemini API chưa hỗ trợ khu vực của bạn cho model này." : "Yêu cầu không hợp lệ.";
+  else if (code === 401 || code === 403) h = "API key không có quyền dùng model này (hoặc chưa bật billing).";
+  else if (code === 404) h = "Không tìm thấy model. Kiểm tra lại tên model.";
+  else if (code === 429) h = /free_tier/i.test(m) && /limit:\s*0\b/.test(m) ? "Gói miễn phí KHÔNG có hạn mức cho model này (limit 0). Hãy bật billing cho project của API key trong Google AI Studio." : /free_tier/i.test(m) ? "Đã dùng hết hạn mức miễn phí." : /prepay|credit/i.test(m) ? "Số dư trả trước đã hết. Hãy nạp thêm trong Google AI Studio → Thanh toán." : "Hết hạn mức hoặc gọi quá nhanh. Đợi một lúc rồi thử lại.";
+  else if (code >= 500) h = "Máy chủ Gemini đang quá tải. Thử lại sau ít phút.";
+  else h = "Lỗi HTTP " + code + ".";
+  return (h + " [" + code + (s ? " " + s : "") + "] " + (m || String(text || "").replace(/\s+/g, " ").slice(0, 200))).trim();
+}
+function api(method, path, key, body, signal){
+  return fetch(API + path, { method:method, signal:signal, headers:{ "x-goog-api-key":key, "Content-Type":"application/json" }, body:body ? JSON.stringify(body) : undefined })
+    .catch(function(e){ if (e && e.name === "AbortError") throw e; throw new Error("Không kết nối được tới Gemini. Kiểm tra Internet. Nếu bạn mở file trực tiếp (file://) mà vẫn lỗi, hãy chạy qua hosting hoặc máy chủ cục bộ (xem hướng dẫn trong Cài đặt)."); })
+    .then(function(r){ return r.text().then(function(t){ var b = pj(t); if (!r.ok) throw new Error(friendly(r.status, b, t)); return b; }); });
+}
+function runJob(label, work, done){
+  if (st.job) { err("Đang có một tác vụ chạy. Hãy đợi hoặc bấm STOP."); return; }
+  var ac = new AbortController(); st.job = ac;
+  emit("busy", { busy:true, label:label });
+  Promise.resolve().then(function(){ return work(ac.signal); }).then(function(v){
+    if (st.job !== ac) return; st.job = null; emit("busy", { busy:false }); return done(v);
+  }).catch(function(e){
+    if (st.job !== ac) return; st.job = null; emit("busy", { busy:false });
+    if (e && e.name === "AbortError") return; err(e && e.message ? e.message : String(e));
+  });
+}
+
+// ---------- Ảnh ----------
+function extractImage(d){
+  var fb = d.promptFeedback; if (fb && fb.blockReason) throw new Error("Gemini từ chối yêu cầu (" + fb.blockReason + "). Hãy đổi prompt hoặc ảnh.");
+  var c = (d.candidates || [])[0]; if (!c) throw new Error("Gemini không trả về kết quả.");
+  var parts = (c.content && c.content.parts) || [], img = null, texts = [];
+  parts.forEach(function(p){ if (p.thought) return; var i = p.inlineData || p.inline_data; if (i && i.data) img = i; else if (p.text) texts.push(p.text); });
+  if (!img) { var r = c.finishReason || "", t = texts.join(" ").trim(); throw new Error("Gemini không tạo ảnh" + (r && r !== "STOP" ? " (" + r + ")" : "") + (t ? ": " + t.slice(0, 300) : "") + "."); }
+  return { data:img.data, mime:img.mimeType || img.mime_type || "image/png", text:texts.join("\n").trim(), tokens:d.usageMetadata ? d.usageMetadata.totalTokenCount : null };
+}
+function inline(i){ return { inline_data:{ mime_type:i.mime, data:i.data } }; }
+function cleanImg(i){ if (!i || !i.data) return null; if (!/^image\/(png|jpeg|webp)$/.test(i.mime || "")) throw new Error("Ảnh tham chiếu không đúng định dạng."); return { mime:i.mime, data:i.data }; }
+
+function generate(o){
+  var key = apiKey(); if (!key) return err("Chưa nhập API key Gemini. Mở Cài đặt để nhập key.");
+  var op = String(o.op || ""), model = String(o.model || "").trim() || DEFAULT_MODEL;
+  if (!/^(render|view|upscale|plan|edit)$/.test(op)) return err("Thao tác không hợp lệ.");
+  if (!/^[\w.\-]+$/.test(model)) return err("Tên model không hợp lệ.");
+  var prompt = String(o.prompt || "").trim(); if (!prompt) return err("Prompt trống.");
+  var aspect = ASPECTS.indexOf(o.aspect) >= 0 ? o.aspect : "16:9", size = SIZES.indexOf(o.size) >= 0 ? o.size : "2K", ref, anchor, base;
+  try { ref = cleanImg(o.reference); anchor = cleanImg(o.anchor); base = o.baseImage ? cleanImg(o.baseImage) : (o.target === "result" && st.result ? st.result : st.source); } catch (e) { return err(e.message); }
+  var parts = [];
+  if (!base) return err(op === "plan" ? "Hãy tải ảnh mặt bằng 2D lên trước." : "Chưa có ảnh nguồn. Hãy tải ảnh lên (bấm, kéo thả hoặc dán Ctrl+V).");
+  if (op === "render") { parts.push({ text:"IMAGE A — 3D model view or sketch (geometry and camera to preserve):" }, inline(base)); if (ref) parts.push({ text:"IMAGE B — reference image:" }, inline(ref)); if (anchor) parts.push({ text:"IMAGE C — consistency anchor:" }, inline(anchor)); }
+  else if (op === "view") { parts.push({ text:"IMAGE A — the existing image of the project:" }, inline(base)); if (anchor) parts.push({ text:"IMAGE C — first generated view of this set (match its look):" }, inline(anchor)); }
+  else if (op === "upscale") parts.push({ text:"SOURCE IMAGE:" }, inline(base));
+  else if (op === "plan") { parts.push({ text:"IMAGE A — 2D floor plan (layout to follow exactly):" }, inline(base)); if (ref) parts.push({ text:"IMAGE B — style reference:" }, inline(ref)); }
+  else { parts.push({ text:"IMAGE A — the image to edit:" }, inline(base)); if (o.maskBase64) parts.push({ text:"MASK — white = area you may change, black = must stay identical to IMAGE A:" }, { inline_data:{ mime_type:"image/png", data:o.maskBase64 } }); }
+  parts.push({ text:prompt });
+  var body = { contents:[{ role:"user", parts:parts }], generationConfig:{ responseModalities:["TEXT","IMAGE"], imageConfig:/2\.5/.test(model) ? { aspectRatio:aspect } : { aspectRatio:aspect, imageSize:size } } };
+  var meta = { op:op, model:model, aspect:aspect, size:size, note:String(o.note || "").slice(0, 400) }, t0 = Date.now();
+  var labels = { render:"Đang render", view:"Đang tạo góc nhìn mới", upscale:"Đang nâng cấp ảnh", plan:"Đang dựng 3D từ mặt bằng", edit:"Đang chỉnh sửa" };
+  runJob(labels[op] + " bằng " + model + "…", function(sig){ return api("POST", "/models/" + model + ":generateContent", key, body, sig).then(extractImage); }, function(out){
+    st.result = { data:out.data, mime:out.mime };
+    var s = stamp(), item = { id:s.id, createdAt:s.text, op:op, model:model, aspect:aspect, size:size, note:meta.note, favorite:false, mime:out.mime, data:out.data, thumb:null };
+    return put("history", item).then(prune).catch(function(){ emit("notice", { message:"Không lưu được lịch sử trong trình duyệt." }); }).then(function(){
+      emit("result", { image:st.result, id:s.id, text:out.text, tokens:out.tokens, seconds:Math.round((Date.now() - t0) / 100) / 10, meta:meta });
+      emitHistory();
+    });
+  });
+}
+function prune(){ return all("history").then(function(items){ items.sort(function(a, b){ return a.id < b.id ? 1 : -1; }); var keep = 0, drop = []; items.forEach(function(it){ if (it.favorite || keep < MAX_HISTORY) { if (!it.favorite) keep++; } else drop.push(it.id); }); return Promise.all(drop.map(function(id){ return del("history", id); })); }); }
+function emitHistory(){ all("history").then(function(items){ items.sort(function(a, b){ return a.id < b.id ? 1 : -1; }); emit("history", { items:items.map(function(it){ return { id:it.id, createdAt:it.createdAt, op:it.op, model:it.model, size:it.size, note:it.note, favorite:!!it.favorite, thumb:it.thumb }; }) }); }); }
+function withItem(id, fn){ get("history", id).then(function(it){ if (!it) return err("Không tìm thấy ảnh trong lịch sử."); fn(it); }); }
+function download(blob, name){ var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); }, 1500); }
+function b64Blob(data, mime){ var bin = atob(data), n = bin.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type:mime }); }
+function extOf(m){ return /jpeg/.test(m) ? ".jpg" : /webp/.test(m) ? ".webp" : ".png"; }
+
+// ---------- Tải ảnh lên ----------
+var picker = document.createElement("input"); picker.type = "file"; picker.accept = "image/png,image/jpeg,image/webp"; picker.style.display = "none";
+var pickFor = "source";
+picker.addEventListener("change", function(){ var f = picker.files[0]; picker.value = ""; if (f) readImageFile(f, pickFor); });
+document.addEventListener("DOMContentLoaded", function(){ document.body.appendChild(picker); });
+function readImageFile(f, kind){
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return err("Chỉ nhận ảnh PNG, JPG hoặc WEBP.");
+  if (f.size > 15 * 1024 * 1024) return err("Ảnh lớn hơn 15 MB.");
+  var fr = new FileReader();
+  fr.onload = function(){ var img = { data:String(fr.result).split(",")[1], mime:f.type, label:f.name };
+    if (kind === "reference") emit("reference", { image:img }); else { st.source = img; emit("source", { image:img }); } };
+  fr.readAsDataURL(f);
+}
+window.AIRWebUpload = readImageFile;
+
+// ---------- Video (Gemini Omni Flash, Interactions API) ----------
+function findVideo(r){
+  if (!r || typeof r !== "object") return null;
+  var steps = r.steps || [];
+  for (var i = 0; i < steps.length; i++) { var c = steps[i] && steps[i].content || []; for (var j = 0; j < c.length; j++) if (c[j] && c[j].type === "video" && (c[j].data || c[j].uri)) return c[j]; }
+  return r.output_video && (r.output_video.data || r.output_video.uri) ? r.output_video : null;
+}
+function sleep(ms, sig){ return new Promise(function(res, rej){ var t = setTimeout(res, ms); if (sig) sig.addEventListener("abort", function(){ clearTimeout(t); rej(Object.assign(new Error("abort"), { name:"AbortError" })); }); }); }
+function pollInteraction(r, key, sig, n){
+  var v = findVideo(r); if (v) return Promise.resolve(v);
+  var status = String(r.status || "");
+  if (/fail|cancel/i.test(status)) return Promise.reject(new Error("Tạo video thất bại" + (r.error && r.error.message ? ": " + r.error.message : ".")));
+  if (status === "completed") return Promise.reject(new Error("Tác vụ đã xong nhưng không có video."));
+  if (!r.id) return Promise.reject(new Error("Gemini không trả về video hoặc mã tác vụ."));
+  if ((n || 0) > 180) return Promise.reject(new Error("Tạo video quá lâu (hơn 15 phút)."));
+  var path = /^interactions\//.test(r.id) ? r.id : "interactions/" + r.id;
+  return sleep(5000, sig).then(function(){ return api("GET", "/" + path, key, null, sig); }).then(function(c){ if (!c.id) c.id = r.id; return pollInteraction(c, key, sig, (n || 0) + 1); });
+}
+function videoBytes(v, key, sig){
+  if (v.data) return Promise.resolve(b64Blob(v.data, "video/mp4"));
+  var m = String(v.uri).match(/files\/([\w\-]+)/), url = m ? API + "/files/" + m[1] + ":download?alt=media" : v.uri;
+  return fetch(url, { headers:{ "x-goog-api-key":key }, signal:sig }).then(function(r){ if (!r.ok) throw new Error("Không tải được video (HTTP " + r.status + ")."); return r.blob(); });
+}
+function generateVideo(o){
+  var key = apiKey(); if (!key) return err("Chưa nhập API key Gemini.");
+  var img = (o.target === "source" || !st.result) ? st.source : st.result;
+  if (!img) return err("Chưa có ảnh để tạo video.");
+  var prompt = String(o.prompt || "").trim(); if (!prompt) return err("Hãy mô tả chuyển động cho video.");
+  var model = String(o.model || "").trim() || VIDEO_MODEL; if (!/^[\w.\-]+$/.test(model)) return err("Tên model video không hợp lệ.");
+  var aspect = o.aspect === "9:16" ? "9:16" : "16:9", res = ["360p","720p","1080p","4k"].indexOf(o.resolution) >= 0 ? o.resolution : "720p", t0 = Date.now();
+  var body = { model:model, input:[{ type:"image", data:img.data, mime_type:img.mime }, { type:"text", text:prompt }], generation_config:{ video_config:{ task:"image_to_video" } }, response_format:{ type:"video", aspect_ratio:aspect, resolution:res } };
+  runJob("Đang tạo video bằng " + model + " (thường 1–5 phút)…", function(sig){
+    return api("POST", "/interactions", key, body, sig).then(function(r){ return pollInteraction(r, key, sig, 0); }).then(function(v){ return videoBytes(v, key, sig); });
+  }, function(blob){
+    if (!blob || blob.size < 1000) return err("Tệp video tải về bị rỗng.");
+    var s = stamp(), item = { id:s.id, createdAt:s.text, prompt:prompt.slice(0, 200), blob:blob };
+    return put("videos", item).catch(function(){}).then(function(){ emit("video", { url:URL.createObjectURL(blob), name:s.id, seconds:Math.round((Date.now() - t0) / 1000) }); listVideos(); });
+  });
+}
+var vUrls = {};
+function listVideos(){ all("videos").then(function(items){ items.sort(function(a, b){ return a.id < b.id ? 1 : -1; });
+  emit("videos", { items:items.slice(0, 30).map(function(v){ if (!vUrls[v.id]) vUrls[v.id] = URL.createObjectURL(v.blob); return { name:v.id, url:vUrls[v.id], createdAt:v.createdAt, prompt:v.prompt, sizeMb:Math.round(v.blob.size / 104857.6) / 10 }; }) }); }); }
+
+// ---------- Preset ----------
+function presets(){ return pj(lsGet(LS.presets, "{}")); }
+function emitPresets(){ var p = presets(); emit("presets", { items:Object.keys(p).sort().map(function(k){ return { name:k, updatedAt:p[k].updatedAt || "" }; }), dir:"Lưu trong trình duyệt này (dùng Xuất/Nhập để chuyển máy)" }); }
+
+// ---------- Bảng điều phối: cùng tên lệnh với bản SketchUp ----------
+var H = {
+  ready:function(){ emit("init", { version:VERSION, hasKey:!!apiKey(), keyHint:hint(apiKey()), keyFromEnv:false, prefs:pj(lsGet(LS.prefs, "{}")), aspects:ASPECTS, defaultModel:DEFAULT_MODEL, historyDir:"Trình duyệt này (IndexedDB)" }); emitHistory(); emitPresets(); },
+  saveApiKey:function(k){ k = String(k || "").trim(); if (!/^[\w\-.]+$/.test(k)) return err("API key chứa ký tự không hợp lệ."); if (!lsSet(LS.key, k)) return err("Trình duyệt chặn lưu dữ liệu: key chỉ dùng được trong phiên này."); emit("apiKey", { hasKey:true, keyHint:hint(k) }); },
+  clearApiKey:function(){ try { localStorage.removeItem(LS.key); } catch (e) {} emit("apiKey", { hasKey:false, keyHint:"" }); },
+  testApiKey:function(k){ k = String(k || "").trim() || apiKey(); if (!k) return err("Chưa có API key.");
+    runJob("Đang kiểm tra API key…", function(sig){ return api("GET", "/models?pageSize=1000", k, null, sig); }, function(d){
+      emit("keyTest", { ok:true, models:(d.models || []).map(function(m){ var id = String(m.name || "").replace(/^models\//, ""); return (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0 && /image|banana/i.test(id) ? { id:id, label:m.displayName || id } : null; }).filter(Boolean) }); }); },
+  savePrefs:function(j){ lsSet(LS.prefs, String(j)); },
+  setAspect:function(){}, listScenes:function(){}, refreshScenePreviews:function(){ emit("scenePreviewsDone", {}); },
+  chooseSource:function(){ pickFor = "source"; picker.click(); },
+  chooseReference:function(){ pickFor = "reference"; picker.click(); },
+  clearSource:function(){ st.source = null; emit("source", { image:null }); },
+  useResultAsSource:function(){ if (!st.result) return err("Chưa có ảnh kết quả."); st.source = { data:st.result.data, mime:st.result.mime, label:"Kết quả trước đó" }; emit("source", { image:st.source }); },
+  generate:function(j){ generate(pj(j)); },
+  cancel:function(){ if (st.job) { st.job.abort(); st.job = null; emit("busy", { busy:false }); emit("notice", { message:"Đã dừng." }); } },
+  saveResult:function(){ if (!st.result) return err("Chưa có ảnh kết quả để lưu."); download(b64Blob(st.result.data, st.result.mime), "AIRender_" + stamp().id + extOf(st.result.mime)); },
+  saveThumb:function(j){ var o = pj(j); withItem(String(o.id), function(it){ it.thumb = String(o.data || "").replace(/^data:image\/\w+;base64,/, ""); put("history", it).then(emitHistory); }); },
+  loadHistory:emitHistory,
+  openHistory:function(id){ withItem(id, function(it){ st.result = { data:it.data, mime:it.mime }; emit("result", { image:st.result, id:it.id, fromHistory:true, meta:it }); }); },
+  historyAsSource:function(id){ withItem(id, function(it){ st.source = { data:it.data, mime:it.mime, label:"Lịch sử " + it.createdAt }; emit("source", { image:st.source }); emit("notice", { message:"Đã dùng ảnh lịch sử làm ảnh nguồn." }); }); },
+  historyAsReference:function(id){ withItem(id, function(it){ emit("reference", { image:{ data:it.data, mime:it.mime, label:"Lịch sử " + it.createdAt } }); emit("notice", { message:"Đã dùng ảnh lịch sử làm ảnh tham chiếu." }); }); },
+  saveHistoryAs:function(id){ withItem(id, function(it){ download(b64Blob(it.data, it.mime), "AIRender_" + it.id + extOf(it.mime)); }); },
+  toggleFavorite:function(id){ withItem(id, function(it){ it.favorite = !it.favorite; put("history", it).then(emitHistory); }); },
+  deleteHistory:function(id){ del("history", id).then(emitHistory); },
+  clearHistory:function(){ all("history").then(function(items){ return Promise.all(items.filter(function(i){ return !i.favorite; }).map(function(i){ return del("history", i.id); })); }).then(function(){ emitHistory(); emit("notice", { message:"Đã xóa lịch sử (giữ ảnh yêu thích)." }); }); },
+  openHistoryFolder:function(){ emit("notice", { message:"Bản web lưu lịch sử trong trình duyệt. Chuột phải lên ảnh → Lưu ảnh để tải về máy." }); },
+  changeHistoryFolder:function(){},
+  listPresets:emitPresets,
+  savePreset:function(j){ var o = pj(j), n = String(o.name || "").replace(/[<>"]/g, "").trim().slice(0, 60); if (!n) return err("Tên Preset không hợp lệ."); var p = presets(); var d = o.data || {}; d.updatedAt = stamp().text; p[n] = d; lsSet(LS.presets, JSON.stringify(p)); emitPresets(); emit("notice", { message:"Đã lưu Preset \"" + n + "\"." }); },
+  loadPreset:function(n){ var p = presets()[n]; if (!p) return err("Không tìm thấy Preset."); emit("presetLoaded", { name:n, data:p }); },
+  deletePreset:function(n){ var p = presets(); delete p[n]; lsSet(LS.presets, JSON.stringify(p)); emitPresets(); },
+  exportPresets:function(){ download(new Blob([JSON.stringify(presets(), null, 2)], { type:"application/json" }), "AIRender_presets.json"); },
+  importPresets:function(text){ var inc = pj(text), p = presets(), n = 0; Object.keys(inc).forEach(function(k){ if (inc[k] && typeof inc[k] === "object") { p[k] = inc[k]; n++; } }); lsSet(LS.presets, JSON.stringify(p)); emitPresets(); emit("notice", { message:"Đã nhập " + n + " Preset." }); },
+  generateVideo:function(j){ generateVideo(pj(j)); },
+  listVideos:listVideos,
+  openVideoFolder:function(){ emit("notice", { message:"Video được lưu trong trình duyệt. Mở video rồi bấm Lưu video để tải về." }); },
+  saveVideoAs:function(name){ get("videos", name).then(function(v){ if (!v) return err("Không tìm thấy video."); download(v.blob, "AIRender_" + v.id + ".mp4"); }); },
+  openUrl:function(u){ if (/^https:\/\//.test(u)) window.open(u, "_blank", "noopener"); },
+  flowPrepare:function(j){ var o = pj(j), img = (o.useResult && st.result) ? st.result : (st.source || st.result);
+    if (!img) return err("Chưa có ảnh nguồn. Hãy tải ảnh lên trước.");
+    var id = stamp().id, n = 1; download(b64Blob(img.data, img.mime), "flow_" + id + "_anh_nguon" + extOf(img.mime));
+    var ref = o.reference && o.reference.data ? o.reference : null;
+    if (ref) { n++; setTimeout(function(){ download(b64Blob(ref.data, ref.mime), "flow_" + id + "_tham_chieu" + extOf(ref.mime)); }, 400); }
+    emit("flowPrepared", { message:"Đã tải " + n + " ảnh về thư mục Tải xuống. Kéo các ảnh này vào Flow." }); },
+  flowImport:function(){ flowPicker.click(); },
+  flowImportData:function(j){ var o = pj(j); importFlow(String(o.mime || ""), String(o.data || ""), String(o.name || "").slice(0, 120)); }
+};
+// ---------- Nhập kết quả từ Google Flow ----------
+var flowPicker = document.createElement("input"); flowPicker.type = "file"; flowPicker.accept = "image/png,image/jpeg,image/webp,video/mp4"; flowPicker.style.display = "none";
+document.addEventListener("DOMContentLoaded", function(){ document.body.appendChild(flowPicker); });
+flowPicker.addEventListener("change", function(){ var f = flowPicker.files[0]; flowPicker.value = ""; if (!f) return;
+  var isVid = f.type === "video/mp4" || /\.mp4$/i.test(f.name);
+  if (!isVid && !/^image\/(png|jpeg|webp)$/.test(f.type)) return err("Chỉ nhận ảnh PNG/JPG/WEBP hoặc video MP4.");
+  var fr = new FileReader(); fr.onload = function(){ importFlow(isVid ? "video/mp4" : f.type, String(fr.result).split(",")[1], f.name); }; fr.readAsDataURL(f); });
+function importFlow(mime, data, name){
+  if (!/^(video\/mp4|image\/(png|jpeg|webp))$/.test(mime)) return err("Chỉ nhận ảnh PNG/JPG/WEBP hoặc video MP4.");
+  if (!data) return err("Tệp rỗng.");
+  var s = stamp();
+  if (mime === "video/mp4") {
+    var blob = b64Blob(data, "video/mp4"), item = { id:s.id, createdAt:s.text, prompt:"Từ Google Flow: " + name, blob:blob };
+    put("videos", item).catch(function(){}).then(function(){ emit("flowImported", { kind:"video", name:name }); emit("video", { url:URL.createObjectURL(blob), name:s.id, seconds:0 }); listVideos(); });
+    return;
+  }
+  st.result = { data:data, mime:mime };
+  var meta = { op:"flow", model:"Google Flow", aspect:"", size:"", note:"Nhập từ Flow: " + name };
+  var rec = { id:s.id, createdAt:s.text, op:"flow", model:"Google Flow", aspect:"", size:"", note:meta.note, favorite:false, mime:mime, data:data, thumb:null };
+  put("history", rec).then(prune).catch(function(){}).then(function(){ emit("flowImported", { kind:"image", name:name }); emit("result", { image:st.result, id:s.id, meta:meta }); emitHistory(); });
+}
+window.MockBridge = function(name, arg){ var f = H[name]; if (f) { try { f(arg); } catch (e) { err(e.message || String(e)); } } };
+window.AIRWebState = st;
+})();
+
+</script>
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var qa = function(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+// =================== Data: options (nhãn tiếng Việt → cụm từ prompt tiếng Anh) ===================
+var O = {
+  imageStyle:[["Ảnh kiến trúc chân thực","a photorealistic architectural photograph"],["Diễn họa cao cấp","a high-end architectural visualization render"],["Concept kiến trúc","an architectural concept illustration"],["Màu nước kiến trúc","an architectural watercolor illustration"],["Phác thảo chì kiến trúc","an architectural pencil sketch with light shading"]],
+  fidelity:[["Chính xác","STRICT: keep the exact geometry, proportions, openings and object positions of IMAGE A. Do not add, remove or move any element."],["Cân bằng","Keep the overall geometry, layout and openings of IMAGE A; small refinements of details are allowed."],["Sáng tạo","Keep the main massing and viewpoint of IMAGE A, but you may enrich details, decor and surroundings creatively."]],
+  camera:[["Giữ nguyên camera SketchUp","keep"],["Phối cảnh hai điểm tụ","two-point perspective with perfectly vertical lines"],["Tilt-shift kiến trúc","architectural tilt-shift lens look with corrected verticals"],["Tầm mắt 35–50mm","eye-level view with a natural 35-50mm lens"],["Góc rộng kiến trúc","wide-angle architectural lens (16-24mm) without distortion"],["Góc nhìn trên cao","elevated high-angle view"],["Flycam","aerial drone view"]],
+  room:[["Phòng khách","a living room"],["Phòng ngủ","a bedroom"],["Bếp và phòng ăn","a kitchen and dining room"],["Phòng tắm","a bathroom"],["Văn phòng làm việc","an office workspace"],["Sảnh khách sạn","a hotel lobby"],["Nhà hàng / cafe","a restaurant or cafe"],["Showroom / cửa hàng","a retail showroom"],["Spa","a spa"],["Theo model","the interior space shown"]],
+  istyle:[["Theo model",""],["Hiện đại","contemporary modern"],["Tối giản","minimalist"],["Japandi","Japandi (natural wood, linen, warm neutrals)"],["Indochine","Indochine (rattan, patterned tiles, dark wood, tropical accents)"],["Wabi-sabi","wabi-sabi (lime plaster, raw textures, earthy tones)"],["Bắc Âu","Scandinavian"],["Tân cổ điển","neoclassical (mouldings, marble, brass)"],["Sang trọng","luxury high-end"],["Industrial","industrial (concrete, black steel, brick)"],["Mid-century","mid-century modern"]],
+  imat:[["Theo model",""],["Gỗ sồi sáng & đá trắng","light oak wood and white stone"],["Gỗ óc chó & marble tối","walnut wood and dark marble"],["Bê tông & kim loại","exposed concrete and metal"],["Mây tre & gỗ tự nhiên","rattan, bamboo and natural wood"],["Vải lanh & gỗ nhạt","linen fabrics and pale wood"],["Đá terrazzo & màu pastel","terrazzo and soft pastel colors"]],
+  decor:[["Vừa phải, tinh tế","tasteful moderate decor (plants, books, art, textiles)"],["Tối giản","very minimal decor"],["Phong phú, ấm cúng","rich cozy styling with many accessories"],["Không thêm đồ trang trí","no added decor; only what is modeled"]],
+  time:[["Ban ngày dịu","soft daylight"],["Nắng sáng","bright morning sun with crisp shadows"],["Nắng chiều ấm","warm late-afternoon sunlight with long shadows"],["Hoàng hôn","golden-hour sunset light"],["Chạng vạng (blue hour)","blue hour dusk with lights on"],["Ban đêm","night scene with artificial lighting"],["Trời u ám","overcast diffused light"]],
+  artificial:[["Theo thời gian trong ngày",""],["Đèn ấm 2700K","warm 2700K lights on"],["Trung tính 4000K","neutral 4000K lights on"],["Đèn hắt trần & tường","indirect cove lighting and wall washers"],["Không bật đèn","all artificial lights off"]],
+  tone:[["Tự nhiên",""],["Ấm","warm color grading"],["Trung tính","neutral true-to-life color grading"],["Lạnh hiện đại","cool modern color grading"],["Tương phản cao","high-contrast dramatic grading"],["Pastel dịu","soft muted pastel grading"]],
+  ptype:[["Theo model","the building shown"],["Nhà phố","a townhouse"],["Biệt thự","a villa"],["Chung cư","an apartment building"],["Văn phòng","an office building"],["Khách sạn / resort","a hotel or resort"],["Công trình công cộng","a public building"]],
+  estyle:[["Theo model",""],["Hiện đại","contemporary modern"],["Tối giản","minimalist"],["Nhiệt đới","tropical modern"],["Tân cổ điển","neoclassical"],["Đông Dương","Indochine"],["Brutalism","brutalist"]],
+  emat:[["Theo model",""],["Sơn trắng & gỗ","white render and timber"],["Bê tông trần & kính","exposed concrete and large glazing"],["Gạch thông gió & gạch trần","breeze blocks and exposed brick"],["Đá ốp & kim loại","stone cladding and dark metal"]],
+  weather:[["Không chỉ định",""],["Nắng trong","clear blue sky"],["Nhiều mây","partly cloudy sky"],["Sau mưa","just after rain, wet reflective ground"],["Sương nhẹ","light mist, atmospheric depth"]],
+  neighbor:[["Giữ đúng bối cảnh trong SketchUp","keep the surrounding buildings exactly as in IMAGE A"],["Nhà phố cũ, mái ngói thấp tầng","older low-rise townhouses with tiled roofs around"],["Nhà phố hiện đại liền kề","modern adjacent townhouses"],["Khu đô thị mới, thoáng","a new spacious urban area"],["Khu biệt thự nhiều cây xanh","a leafy low-density villa neighborhood"],["Bối cảnh tối giản","a minimal, uncluttered context that does not distract from the building"]],
+  street:[["Khô ráo, có dấu vết tự nhiên","dry realistic street and sidewalk with natural wear"],["Ướt sau mưa, phản chiếu","wet street after rain with reflections and a few fallen leaves"],["Đường cũ, lá rơi lưa thưa","weathered asphalt and sidewalk with scattered leaves"],["Đá lát cao cấp, sạch","clean premium stone paving with subtle natural marks"],["Giữ nguyên như SketchUp","keep the ground as modeled"]],
+  activity:[["Vừa phải, đúng tỉ lệ","a moderate number of people and vehicles at correct scale"],["Nhộn nhịp","a busy lively street"],["Ít người và xe","very few people and vehicles"],["Xe lướt nhẹ tiền cảnh","slight motion blur of passing cars in the foreground, few pedestrians"],["Chỉ xe đậu & vài người","only parked cars and a few pedestrians"],["Không thêm người, xe","no people or vehicles"]],
+  composition:[["Giữ nguyên bố cục SketchUp","keep the composition exactly as IMAGE A"],["Công trình là trung tâm","the building as the central subject with balanced context"],["Cây tiền cảnh đóng khung","foreground trees framing both sides"],["Đường phố tạo chiều sâu","the street as a foreground layer creating depth"],["Bố cục tạp chí kiến trúc","clean editorial architecture-magazine composition"]],
+  facadeGreen:[["Cân bằng ở ban công, lối vào","balanced planting at balconies, entrance and roof terrace"],["Dây leo & cây bụi mặt đứng","hanging vines and shrubs creating a green facade"],["Nhiệt đới dày nhiều lớp","dense layered tropical planting"],["Chậu cây tối giản","a few minimal planters as accents"],["Không thêm cây trên công trình","no added planting on the building"]],
+  foreGreen:[["Giữ cây trong SketchUp, làm chân thực","turn the modeled/2D trees into realistic trees at the same positions, with natural varied foliage"],["Tán cây cao hai bên","tall trees on both sides framing the building"],["Một cây lớn tạo chiều sâu","one large tree adding shade and depth"],["Cây bụi thấp dọc vỉa hè","low shrubs along the sidewalk and fence"],["Cây xanh dày, riêng tư","dense greenery for privacy"]],
+  ltype:[["Sân vườn biệt thự","a villa garden"],["Công viên","a public park"],["Hồ bơi resort","a resort pool area"],["Sân thượng","a rooftop garden"],["Quảng trường","an urban plaza"],["Tiểu cảnh","a small courtyard garden"]],
+  lstyle:[["Nhiệt đới","tropical"],["Nhật Bản","Japanese zen"],["Hiện đại tối giản","modern minimalist"],["Địa Trung Hải","Mediterranean"],["Tự nhiên hoang dã","naturalistic wild meadow"]],
+  plants:[["Vừa phải","moderate planting density"],["Dày, xanh tươi","lush dense planting"],["Thưa, thoáng","sparse airy planting"]],
+  hard:[["Theo model",""],["Đá tự nhiên","natural stone paving"],["Gỗ","timber decking"],["Sỏi","gravel paths"],["Bê tông mài","polished concrete paving"]],
+  people:[["Vài người tự nhiên","a few people enjoying the space"],["Không có người","no people"]],
+  pltype:[["Khu đô thị","an urban district masterplan"],["Khu dân cư","a residential neighborhood masterplan"],["Khu công nghiệp","an industrial park masterplan"],["Khu du lịch","a resort masterplan"],["Công viên đô thị","an urban park masterplan"]],
+  plview:[["Flycam trên cao","high aerial drone view"],["Góc chim bay 45°","45-degree bird's-eye view"],["Mặt bằng top-down","top-down plan view"]],
+  plgreen:[["Nhiều cây xanh","abundant trees and green spaces"],["Vừa phải","moderate greenery"]],
+  pltraffic:[["Xe cộ vừa phải","moderate traffic on roads"],["Ít xe","light traffic"],["Không xe","no vehicles"]],
+  plpres:[["Chân thực","photorealistic"],["Minh họa thuyết trình","clean presentation-style illustration with soft colors"]],
+  syncKeep:[["Giữ vật liệu & ánh sáng tuyệt đối","Keep materials, colors, lighting and entourage of IMAGE A as identical as possible."],["Cân bằng","Keep the overall look of IMAGE A; adapt details naturally to the new geometry."]],
+  enPreserve:[["Rất cao — chỉ phục hồi chất lượng","Preserve the image absolutely; only restore quality."],["Cao — nâng chi tiết an toàn","Preserve content and design; safely enhance fine detail."],["Cân bằng — hoàn thiện nhẹ","Preserve the design; light finishing improvements are allowed."]],
+  enLight:[["Giữ nguyên ánh sáng",""],["Ban ngày tự nhiên","Relight to natural daylight."],["Buổi sáng dịu","Relight to soft morning light."],["Hoàng hôn ấm","Relight to warm sunset light."],["Ban đêm chân thực","Relight to a realistic night scene."],["U ám khuếch tán","Relight to overcast diffused light."]],
+  enMat:[["Làm rõ vật liệu hiện có","Clarify existing materials without changing the design."],["Tăng chi tiết gỗ, đá, kim loại, kính","Enhance realistic detail of wood, stone, concrete, metal and glass."],["Giữ vật liệu tuyệt đối, chỉ tăng nét","Keep materials exactly; only increase sharpness."]],
+  enTone:[["Giữ nguyên tone",""],["Ấm tự nhiên","Warm natural color grading."],["Lạnh hiện đại","Cool modern color grading."],["Trung tính chân thực","Neutral true-to-life color grading."],["Nóng giàu tương phản","Warm high-contrast grading."]],
+  enDetail:[["Cân bằng tự nhiên","Balanced natural detail recovery."],["Khử nhiễu nhẹ, giữ texture","Light denoise while keeping texture."],["Phục hồi chi tiết mạnh","Strong detail recovery."],["Khử răng cưa & banding","Remove aliasing, jagged edges and color banding."]],
+  enSharp:[["Sắc nét tự nhiên","Natural sharpness."],["Nhẹ — ảnh mềm","Gentle soft sharpness."],["Mạnh — rõ chi tiết kiến trúc","Strong sharpness for architectural detail."]],
+  enExpo:[["HDR tự nhiên","Natural HDR balance of highlights and shadows."],["Cứu vùng cháy sáng","Recover blown highlights."],["Mở vùng tối","Open up dark shadows."],["Giữ tương phản gốc","Keep the original contrast."]],
+  fpTarget:[["Nội thất căn hộ","an apartment interior"],["Nhà ở nhiều phòng","a multi-room house"],["Văn phòng","an office floor"]],
+  fpView:[["Phối cảnh cắt bổ 3D (isometric)","3D isometric cutaway"],["Top-down 3D","top-down 3D"],["Góc nhìn 45°","45-degree perspective cutaway"]],
+  fpAdh:[["Chính xác tuyệt đối","Follow walls, rooms, doors, windows and furniture exactly as drawn."],["Cân bằng","Follow the layout; furniture may be refined."],["Linh hoạt","Follow the walls; furnish rooms freely to suit their function."]],
+  fpCut:[["Tiêu chuẩn (≈ 2.0 m)","walls cut at about 2.0 m height"],["Thấp (≈ 1.2 m)","walls cut low at about 1.2 m"],["Cao (≈ 2.4 m)","walls cut high at about 2.4 m"]],
+  fpDoor:[["Theo mặt bằng","doors and windows as drawn"],["Gỗ & kính nhôm đen","timber doors and black-aluminium glazing"],["Kính khung mảnh","slim-frame glass doors and windows"]],
+  fpRoof:[["Không mái (cắt bổ)","no roof, open cutaway"],["Có mái","with the roof shown"]],
+  refMode:[["Không sử dụng ảnh tham chiếu","none"],["Chỉnh sửa theo ghi chú trên ảnh tham chiếu","notes"],["Chỉ tham khảo phong cách","style"],["Tham khảo vật liệu và màu sắc","material"],["Tham khảo ánh sáng","light"],["Bám sát toàn bộ ảnh tham chiếu","full"],["Khác (tự nhập)","custom"]]
+};
+var TYPES = [["interior","NỘI THẤT","an interior"],["exterior","NGOẠI THẤT","a building exterior"],["landscape","CẢNH QUAN","a landscape"],["planning","QUY HOẠCH","an urban masterplan"]];
+// Nhóm trường cho từng loại / chế độ: [tiêu đề, [[key, nhãn, danh sách]]]
+var GROUPS = {
+  interior:[["Thiết lập nội thất",[["imageStyle","Style ảnh","imageStyle"],["fidelity","Mức độ bám sát","fidelity"],["room","Chức năng phòng","room"],["istyle","Phong cách","istyle"],["imat","Vật liệu chủ đạo","imat"],["decor","Trang trí","decor"],["time","Ánh sáng tự nhiên – thời gian","time"],["artificial","Ánh sáng nhân tạo","artificial"],["tone","Tông màu hình ảnh","tone"],["camera","Camera","camera"]]]],
+  exterior:[["Thiết lập ngoại thất",[["imageStyle","Style ảnh","imageStyle"],["fidelity","Mức độ bám sát","fidelity"],["ptype","Loại công trình","ptype"],["estyle","Phong cách","estyle"],["emat","Vật liệu mặt dựng","emat"],["time","Thời gian","time"],["weather","Thời tiết","weather"],["tone","Tông màu","tone"],["camera","Camera","camera"]]],
+            ["1. Bao cảnh",[["neighbor","Công trình lân cận","neighbor"],["street","Đường và vỉa hè","street"],["activity","Người và phương tiện","activity"],["composition","Cách đóng khung","composition"]]],
+            ["2. Cây xanh",[["facadeGreen","Cây xanh trên công trình","facadeGreen"],["foreGreen","Cây tiền cảnh và đường phố","foreGreen"]]]],
+  landscape:[["Thiết lập cảnh quan",[["imageStyle","Style ảnh","imageStyle"],["fidelity","Mức độ bám sát","fidelity"],["ltype","Loại không gian","ltype"],["lstyle","Phong cách","lstyle"],["plants","Mật độ cây","plants"],["hard","Vật liệu lát","hard"],["time","Thời gian","time"],["weather","Thời tiết","weather"],["people","Con người","people"],["camera","Camera","camera"]]]],
+  planning:[["Thiết lập quy hoạch",[["plpres","Phong cách thể hiện","plpres"],["fidelity","Mức độ bám sát","fidelity"],["pltype","Loại quy hoạch","pltype"],["plview","Góc nhìn","plview"],["time","Thời gian","time"],["weather","Thời tiết","weather"],["plgreen","Cây xanh","plgreen"],["pltraffic","Giao thông","pltraffic"]]]],
+  sync:[["Thiết lập đồng bộ",[["syncKeep","Mức giữ ảnh render cũ","syncKeep"]]]],
+  upscale:[["Nâng cấp ảnh Pro",[["enPreserve","Mức độ giữ nguyên ảnh gốc","enPreserve"],["enLight","Ánh sáng","enLight"],["enMat","Vật liệu","enMat"],["enTone","Tone màu","enTone"],["enDetail","Phục hồi chi tiết & khử nhiễu","enDetail"],["enSharp","Độ sắc nét","enSharp"],["enExpo","Phục hồi vùng sáng & vùng tối","enExpo"]]]],
+  plan:[["Mặt bằng 2D → 3D",[["fpTarget","Loại công trình","fpTarget"],["fpView","Góc chụp","fpView"],["fpAdh","Mức độ bám sát mặt bằng","fpAdh"],["imageStyle","Style ảnh","imageStyle"],["istyle","Phong cách nội thất","istyle"],["decor","Trang trí","decor"],["time","Ánh sáng","time"],["artificial","Ánh sáng nhân tạo","artificial"],["tone","Tông màu","tone"],["fpCut","Độ cao mặt cắt","fpCut"],["fpDoor","Hệ cửa","fpDoor"],["fpRoof","Hiển thị mái","fpRoof"]]]]
+};
+var MODELS = [["gemini-nano-banana-3","Nano Banana 3"],["gemini-3.1-flash-image","Nano Banana 2"],["gemini-3-pro-image","Nano Banana Pro"],["gemini-3.1-flash-lite-image","Nano Banana 2 Lite"],["__custom","Model khác…"]];
+var COST = { "gemini-nano-banana-3":{"1K":0.034,"2K":0.050,"4K":0.113}, "gemini-3.1-flash-image":{"1K":0.067,"2K":0.101,"4K":0.151} };
+var MODE_TEXT = {
+  render:{ title:"Thiết lập render", go:"RENDER AI", src:"ẢNH MODEL / PHÁC THẢO" },
+  sync:{ title:"Đồng bộ ảnh render", go:"ĐỒNG BỘ", src:"ẢNH RENDER CŨ" },
+  upscale:{ title:"Nâng cấp ảnh", go:"NÂNG CẤP", src:"ẢNH CẦN NÂNG CẤP" },
+  plan:{ title:"Mặt bằng 2D → 3D", go:"TẠO 3D", src:"ẢNH MẶT BẰNG 2D" }
+};
+var UPSIZE = { upscale:"4K" };
+
+// =================== State ===================
+var S = {
+  prefs:{ mode:"render", type:"interior", v:{}, refMode:"none", refCustom:"", extra:"", override:"", negative:"",
+          size:"2K", model:"gemini-nano-banana-3", customModel:"", aspect:"16:9", showFrame:true, favOnly:false,
+          videoEnabled:false, videoModel:"", vRes:"720p", vPrompt:"", batchAnchor:true },
+  source:null, reference:null, refOriginal:null, annNotes:[], result:null, resultId:null,
+  dims:{ source:null, result:null }, view:"source", editing:false, busy:false, hasKey:false,
+  scenes:[], sceneActive:null, scenePrev:{}, history:[], aspects:["1:1","2:3","3:2","3:4","4:3","4:5","5:4","9:16","16:9","21:9"],
+  pendingSync:false, batchMode:false, picked:[], batch:null
+};
+
+function call(name, arg){
+  if (window.sketchup && typeof window.sketchup[name] === "function") window.sketchup[name](arg === undefined ? "" : arg);
+  else if (window.MockBridge) window.MockBridge(name, arg);
+}
+function toast(m, err){ var e = document.createElement("div"); e.className = "toast" + (err ? " err" : ""); e.textContent = m; $("toasts").appendChild(e); setTimeout(function(){ e.remove(); }, err ? 9000 : 3500); }
+var saveT; function savePrefs(){ clearTimeout(saveT); saveT = setTimeout(function(){ call("savePrefs", JSON.stringify(S.prefs)); }, 400); }
+function dataUrl(i){ return "data:" + i.mime + ";base64," + i.data; }
+function opt(listKey, label){ var l = O[listKey]; for (var i = 0; i < l.length; i++) if (l[i][0] === label) return l[i][1]; return l[0][1]; }
+function val(key, listKey){ var v = S.prefs.v[key]; if (v === undefined) v = O[listKey][0][0]; return v; }
+function fillSel(sel, list, value){ sel.innerHTML = ""; list.forEach(function(it){ var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; sel.appendChild(o); }); if (value !== undefined) sel.value = value; }
+
+// =================== Fields ===================
+function renderFields(){
+  var host = $("fieldsHost"); host.innerHTML = "";
+  var m = S.prefs.mode, groups = m === "render" ? GROUPS[S.prefs.type] : GROUPS[m];
+  groups.forEach(function(g){
+    var box = document.createElement("div"); box.className = "box";
+    var h = document.createElement("h4"); h.textContent = g[0]; box.appendChild(h);
+    g[1].forEach(function(f){
+      var lab = document.createElement("label"); lab.className = "f"; lab.textContent = f[1]; box.appendChild(lab);
+      var sel = document.createElement("select"); sel.dataset.k = f[0];
+      fillSel(sel, O[f[2]].map(function(o){ return [o[0], o[0]]; }), val(f[0], f[2]));
+      sel.addEventListener("change", function(){ S.prefs.v[f[0]] = sel.value; onChange(); });
+      box.appendChild(sel);
+    });
+    host.appendChild(box);
+  });
+}
+function applyMode(){
+  var m = S.prefs.mode, t = MODE_TEXT[m];
+  qa("#modes button").forEach(function(b){ b.classList.toggle("on", b.dataset.v === m); });
+  $("settingsTitle").textContent = t.title; $("goText").textContent = t.go; $("srcCap").textContent = t.src;
+  $("typeWrap").hidden = m !== "render";
+  $("refBox").hidden = !(m === "render" || m === "plan");
+  $("refTile").style.visibility = (m === "render" || m === "plan") ? "" : "hidden";
+  var hint = { sync:"Sửa model hoặc đổi góc nhìn trong SketchUp rồi bấm ĐỒNG BỘ. Plugin chụp lại góc nhìn mới và render lại, giữ vật liệu, ánh sáng của ảnh render gần nhất.",
+               upscale:"Nâng cấp ảnh render đang mở (hoặc ảnh tải lên ở ô bên trái): tăng độ nét, phục hồi chi tiết, khử nhiễu, giữ nguyên thiết kế.",
+               plan:"Tải ảnh mặt bằng 2D (vẽ tay hoặc CAD) vào ô bên trái để dựng phối cảnh 3D." }[m];
+  $("modeHint").hidden = !hint; $("modeHint").textContent = hint || "";
+  qa("#typeGrid button").forEach(function(b){ b.classList.toggle("on", b.dataset.v === S.prefs.type); });
+  if (m === "upscale") { $("size").value = S.prefs.upSize || "4K"; } else { $("size").value = S.prefs.size; }
+  renderFields(); refreshPrompt(); updateCost();
+}
+
+// =================== Prompts ===================
+function refInstruction(){
+  if (!S.reference) return "";
+  var mode = S.prefs.refMode;
+  if (mode === "none") return "";
+  var B = S.prefs.mode === "plan" ? "IMAGE B" : "IMAGE B";
+  var base = {
+    notes:B + " carries hand-written notes and colored markings. Apply the changes the notes describe at the marked locations in the final image. Never draw the notes, arrows or colored marks themselves.",
+    style:"Use " + B + " only as a style reference (design language and mood); do not copy its geometry or layout.",
+    material:"Use " + B + " as the reference for materials, textures and color palette.",
+    light:"Use " + B + " as the reference for lighting, time of day and atmosphere.",
+    full:"Follow " + B + " closely in style, materials, colors and lighting, while keeping the geometry and camera of IMAGE A.",
+    custom:"Use " + B + " as follows: " + (S.prefs.refCustom || "general reference.")
+  }[mode] || "";
+  if (S.annNotes.length && S.prefs.annToPrompt !== false) {
+    base += "\nNOTES ON " + B + ":\n" + S.annNotes.map(function(n, i){ return (i + 1) + ". " + (n.kind === "rect" ? "[marked area] " : "") + n.text; }).join("\n");
+  }
+  return base;
+}
+function tail(lines){
+  var p = S.prefs;
+  if (p.extra.trim()) lines.push("ADDITIONAL REQUEST (may be written in Vietnamese): " + p.extra.trim());
+  if (p.negative.trim()) lines.push("AVOID: " + p.negative.trim());
+  lines.push("Output one single high-quality image. No text, no watermark, no borders.");
+  return lines.join("\n");
+}
+function g(key, listKey){ return opt(listKey, val(key, listKey)); }
+function buildPrompt(){
+  var p = S.prefs, m = p.mode, L = [];
+  if (p.override.trim()) {
+    L.push(p.override.trim());
+    var r0 = refInstruction(); if (r0) L.push(r0);
+    if (p.negative.trim()) L.push("AVOID: " + p.negative.trim());
+    return L.join("\n");
+  }
+  if (m === "render") {
+    var t = p.type, ty = TYPES.filter(function(x){ return x[0] === t; })[0];
+    var cam = g("camera", "camera");
+    if (t === "planning") L.push("Transform IMAGE A, a 3D model screenshot or sketch, into a " + g("plpres", "plpres") + " rendering of " + g("pltype", "pltype") + ", " + g("plview", "plview") + ".");
+    else L.push("You are a professional architectural visualization artist. Transform IMAGE A, a 3D model screenshot or sketch, into " + g("imageStyle", "imageStyle") + " of " + ty[2] + ".");
+    L.push("RULES:");
+    L.push("- " + g("fidelity", "fidelity"));
+    if (t !== "planning") L.push(cam === "keep" ? "- Keep exactly the same camera position, viewing angle, perspective and framing as IMAGE A." : "- Camera: " + cam + "; keep the same design and main viewing direction.");
+    L.push("- Replace model edge lines, flat colors, sketch strokes and placeholder sky with realistic materials, global illumination, soft shadows and reflections.");
+    var d = [];
+    if (t === "interior") {
+      d.push("Space: " + g("room", "room") + ".");
+      if (g("istyle", "istyle")) d.push("Interior style: " + g("istyle", "istyle") + ".");
+      if (g("imat", "imat")) d.push("Main materials: " + g("imat", "imat") + ".");
+      d.push("Decor: " + g("decor", "decor") + ".");
+      d.push("Natural light: " + g("time", "time") + ".");
+      if (g("artificial", "artificial")) d.push("Artificial light: " + g("artificial", "artificial") + ".");
+    } else if (t === "exterior") {
+      d.push("Building: " + g("ptype", "ptype") + ".");
+      if (g("estyle", "estyle")) d.push("Architectural style: " + g("estyle", "estyle") + ".");
+      if (g("emat", "emat")) d.push("Facade materials: " + g("emat", "emat") + ".");
+      d.push("Light: " + g("time", "time") + (g("weather", "weather") ? ", " + g("weather", "weather") : "") + ".");
+      d.push("CONTEXT: " + g("neighbor", "neighbor") + "; " + g("street", "street") + "; " + g("activity", "activity") + ".");
+      d.push("COMPOSITION: " + g("composition", "composition") + ".");
+      d.push("GREENERY: " + g("facadeGreen", "facadeGreen") + "; " + g("foreGreen", "foreGreen") + ".");
+    } else if (t === "landscape") {
+      d.push("Space: " + g("ltype", "ltype") + " in " + g("lstyle", "lstyle") + " style, " + g("plants", "plants") + ".");
+      if (g("hard", "hard")) d.push("Hardscape: " + g("hard", "hard") + ".");
+      d.push("Light: " + g("time", "time") + (g("weather", "weather") ? ", " + g("weather", "weather") : "") + ". " + g("people", "people") + ".");
+    } else {
+      d.push("Light: " + g("time", "time") + (g("weather", "weather") ? ", " + g("weather", "weather") : "") + ". " + g("plgreen", "plgreen") + "; " + g("pltraffic", "pltraffic") + ".");
+    }
+    if (t !== "planning" && g("tone", "tone")) d.push("Color grading: " + g("tone", "tone") + ".");
+    L.push("DESIGN:"); d.forEach(function(x){ L.push("- " + x); });
+    var r = refInstruction(); if (r) L.push("REFERENCE: " + r);
+    return tail(L);
+  }
+  if (m === "sync") {
+    L.push("Update an existing architectural render. IMAGE B shows the current SketchUp geometry and camera after the model was modified.");
+    L.push("Create a new render that follows the geometry, openings and camera of IMAGE B exactly, while keeping the materials, lighting, color grading, entourage and overall look of IMAGE A.");
+    L.push(g("syncKeep", "syncKeep"));
+    return tail(L);
+  }
+  if (m === "upscale") {
+    L.push("Upscale and enhance the SOURCE IMAGE into a sharper, higher-resolution version of the same image.");
+    L.push("Never change the composition, framing, geometry, objects or design.");
+    ["enPreserve","enLight","enMat","enTone","enDetail","enSharp","enExpo"].forEach(function(k){ var s = g(k, k); if (s) L.push("- " + s); });
+    return tail(L);
+  }
+  // plan
+  L.push("Convert IMAGE A, a 2D floor plan, into " + g("imageStyle", "imageStyle") + ": a " + g("fpView", "fpView") + " view of " + g("fpTarget", "fpTarget") + ".");
+  L.push("- " + g("fpAdh", "fpAdh"));
+  L.push("- Show " + g("fpCut", "fpCut") + "; " + g("fpRoof", "fpRoof") + "; " + g("fpDoor", "fpDoor") + ".");
+  if (g("istyle", "istyle")) L.push("- Interior style: " + g("istyle", "istyle") + ".");
+  L.push("- Decor: " + g("decor", "decor") + ". Light: " + g("time", "time") + (g("artificial", "artificial") ? ", " + g("artificial", "artificial") : "") + ".");
+  if (g("tone", "tone")) L.push("- Color grading: " + g("tone", "tone") + ".");
+  L.push("- Read room labels and dimensions on the plan when present.");
+  var rp = refInstruction(); if (rp) L.push("REFERENCE: " + rp);
+  return tail(L);
+}
+function refreshPrompt(){ $("finalPrompt").textContent = buildPrompt(); }
+function onChange(){ savePrefs(); refreshPrompt(); }
+
+// =================== Cost ===================
+function currentModel(){ return S.prefs.model === "__custom" ? (S.prefs.customModel || "").trim() : S.prefs.model; }
+function currentSize(){ return $("size").value; }
+function updateCost(){ if (window.updateViewsBtn) {} 
+  var c = COST[currentModel()], sz = currentSize();
+  $("costText").textContent = c && c[sz] ? "≈ $" + c[sz].toFixed(3) + " / ảnh" : "Độ phân giải";
+}
+
+// =================== Viewer ===================
+function shown(){
+  if (S.view === "result" || S.view === "compare") return S.result ? "result" : (S.source ? "source" : null);
+  return S.source ? "source" : (S.result ? "result" : null);
+}
+function render(){
+  var k = shown(), cmp = S.view === "compare" && S.source && S.result;
+  qa("#viewMode button").forEach(function(b){ b.classList.toggle("on", b.dataset.v === S.view); });
+  $("empty").hidden = !!k; $("stage").hidden = !k;
+  ["cmpTop","cmpHandle","cmpL","cmpR"].forEach(function(id){ $(id).hidden = !cmp; });
+  if (k) {
+    var s = dataUrl(S[k]); if ($("imgMain").getAttribute("src") !== s) $("imgMain").setAttribute("src", s);
+    if (cmp) { var s2 = dataUrl(S.source); if ($("imgCmp").getAttribute("src") !== s2) $("imgCmp").setAttribute("src", s2); }
+  }
+  if (S.editing && (!k || cmp)) S.editing = false;
+  $("mask").hidden = !S.editing; $("editbar").classList.toggle("show", S.editing); $("btnEdit").classList.toggle("on", S.editing);
+  $("btnEdit").disabled = !k || S.busy || S.view === "compare";
+  $("btnUseResult").disabled = !S.result || S.busy; $("btnSave").disabled = !S.result;
+  $("btnGo").disabled = S.busy; $("btnApplyEdit").disabled = S.busy; if ($("btnViewsGo")) $("btnViewsGo").disabled = S.busy || !viewQueue().length;
+  layout();
+}
+function layout(){
+  var k = shown(); if (!k) return; var d = S.dims[k]; if (!d) return;
+  var v = $("viewer"), pad = 26, sc = Math.min((v.clientWidth - pad * 2) / d.w, (v.clientHeight - pad * 2) / d.h);
+  $("stage").style.width = Math.round(d.w * sc) + "px"; $("stage").style.height = Math.round(d.h * sc) + "px";
+  if (S.editing) prepareMask(d);
+  posCmp();
+}
+var cmpPos = 0.5;
+function posCmp(){ var w = $("stage").clientWidth; $("cmpTop").style.width = (cmpPos * 100) + "%"; $("imgCmp").style.width = w + "px"; $("imgCmp").style.height = "100%"; $("cmpHandle").style.left = (cmpPos * w - 1) + "px"; }
+(function(){
+  var drag = false;
+  function mv(e){ if (!drag) return; var r = $("stage").getBoundingClientRect(); cmpPos = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); posCmp(); }
+  $("stage").addEventListener("pointerdown", function(e){ if (S.view === "compare" && S.source && S.result) { drag = true; mv(e); } });
+  window.addEventListener("pointermove", mv); window.addEventListener("pointerup", function(){ drag = false; });
+})();
+window.addEventListener("resize", layout);
+function loadDims(kind, img){ var im = new Image(); im.onload = function(){ S.dims[kind] = { w:im.naturalWidth, h:im.naturalHeight }; layout(); }; im.src = dataUrl(img); }
+function nearestAspect(w, h){
+  if (!w || !h) return S.prefs.aspect;
+  var t = Math.log(w / h), best = S.aspects[0], bd = 1e9;
+  S.aspects.forEach(function(a){ var p = a.split(":"), d = Math.abs(Math.log(p[0] / p[1]) - t); if (d < bd) { bd = d; best = a; } });
+  return best;
+}
+
+// =================== Mask (chỉnh vùng) ===================
+var mctx = $("mask").getContext("2d"), painted = false, erasing = false, mUndo = [], drawing = false, lastPt = null;
+function prepareMask(d){ var c = $("mask"); if (c.width !== d.w || c.height !== d.h) { c.width = d.w; c.height = d.h; clearMask(); } }
+function clearMask(){ mctx.clearRect(0, 0, $("mask").width, $("mask").height); painted = false; mUndo = []; }
+function mScale(){ var c = $("mask"); return c.width / c.getBoundingClientRect().width; }
+function mPt(e){ var r = $("mask").getBoundingClientRect(), f = mScale(); return { x:(e.clientX - r.left) * f, y:(e.clientY - r.top) * f }; }
+function mStroke(a, b, er){ mctx.save(); mctx.globalCompositeOperation = er ? "destination-out" : "source-over"; mctx.strokeStyle = "#ff3b3b"; mctx.lineCap = mctx.lineJoin = "round"; mctx.lineWidth = $("brushSize").value * mScale(); mctx.beginPath(); mctx.moveTo(a.x, a.y); mctx.lineTo(b.x + 0.01, b.y); mctx.stroke(); mctx.restore(); }
+$("mask").addEventListener("pointerdown", function(e){ e.preventDefault(); $("mask").setPointerCapture(e.pointerId); var c = $("mask"); mUndo.push(mctx.getImageData(0, 0, c.width, c.height)); if (mUndo.length > 6) mUndo.shift(); drawing = true; lastPt = mPt(e); var er = erasing || e.altKey || e.button === 2; mStroke(lastPt, lastPt, er); if (!er) painted = true; });
+$("mask").addEventListener("pointermove", function(e){ var b = $("brush"), vr = $("viewer").getBoundingClientRect(), s = +$("brushSize").value; b.style.display = "block"; b.style.width = b.style.height = s + "px"; b.style.left = (e.clientX - vr.left - s / 2) + "px"; b.style.top = (e.clientY - vr.top - s / 2) + "px"; if (!drawing) return; var p = mPt(e), er = erasing || e.altKey || (e.buttons & 2); mStroke(lastPt, p, er); if (!er) painted = true; lastPt = p; });
+$("mask").addEventListener("pointerup", function(){ drawing = false; });
+$("mask").addEventListener("pointerleave", function(){ $("brush").style.display = "none"; });
+$("mask").addEventListener("contextmenu", function(e){ e.preventDefault(); });
+function maskHas(){ if (!painted) return false; var c = $("mask"), d = mctx.getImageData(0, 0, c.width, c.height).data; for (var i = 3; i < d.length; i += 16) if (d[i] > 20) return true; return false; }
+function exportMask(){ var c = $("mask"), o = document.createElement("canvas"); o.width = c.width; o.height = c.height; var x = o.getContext("2d"); x.drawImage(c, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.globalCompositeOperation = "destination-over"; x.fillStyle = "#000"; x.fillRect(0, 0, o.width, o.height); return o.toDataURL("image/png").split(",")[1]; }
+
+// =================== Actions ===================
+function needKey(){ if (S.hasKey) return false; toast("Bạn cần nhập API key Gemini trước.", true); openModal("mSettings"); return true; }
+function refPayload(){ return (S.reference && S.prefs.refMode !== "none") ? { mime:S.reference.mime, data:S.reference.data } : null; }
+function settingsSnapshot(){ return { mode:S.prefs.mode, type:S.prefs.type, v:S.prefs.v, refMode:S.prefs.refMode }; }
+function go(){
+  if (S.busy || needKey()) return;
+  var m = S.prefs.mode, model = currentModel();
+  if (!model) { toast("Hãy nhập tên model.", true); return; }
+  if (m === "sync") {
+    if (!S.result) { toast("Chưa có ảnh render để đồng bộ. Hãy render (hoặc mở một ảnh trong History) trước.", true); return; }
+    S.pendingSync = true; call("capture", "sync"); setBusyUI(true, "Đang chụp góc nhìn mới…"); return;
+  }
+  var target = "source";
+  if (m === "upscale") target = S.result && S.view !== "source" ? "result" : (S.source ? "source" : "result");
+  var base = target === "result" ? S.result : S.source;
+  if (!base) { toast(m === "plan" ? "Hãy tải ảnh mặt bằng 2D vào ô bên trái." : m === "upscale" ? "Hãy mở một ảnh render hoặc tải ảnh cần nâng cấp." : "Chưa có ảnh nguồn. Hãy chụp góc nhìn hoặc tải ảnh render.", true); return; }
+  var d = S.dims[target];
+  var aspect = (m === "render" && target === "source" && S.source && /^Khung nhìn/.test(S.source.label || "")) ? S.prefs.aspect : (d ? nearestAspect(d.w, d.h) : S.prefs.aspect);
+  call("generate", JSON.stringify({ op:m, target:target, model:model, size:currentSize(), aspect:aspect, prompt:buildPrompt(),
+    reference:(m === "render" || m === "plan") ? refPayload() : null, note:S.prefs.extra || MODE_TEXT[m].go, settings:settingsSnapshot() }));
+}
+function sendSync(){
+  var d = S.dims.result;
+  call("generate", JSON.stringify({ op:"sync", model:currentModel(), size:currentSize(), aspect:d ? nearestAspect(d.w, d.h) : S.prefs.aspect,
+    prompt:buildPrompt(), note:"Đồng bộ " + (S.prefs.extra || ""), settings:settingsSnapshot() }));
+}
+function doEdit(){
+  if (S.busy || needKey()) return;
+  var text = $("editPrompt").value.trim(); if (!text) { toast("Hãy mô tả thay đổi.", true); return; }
+  var k = shown(), d = S.dims[k], has = maskHas();
+  var pr = "Edit IMAGE A according to the request below.\n" + (has ? "Only change the region that is white in the MASK; everything in the black region must stay identical to IMAGE A." : "Change only what the request asks for; keep everything else identical (camera, composition, geometry, materials, lighting).") +
+    "\nBlend the change seamlessly with matching perspective, scale, lighting and shadows.\nREQUEST (may be written in Vietnamese): " + text + (S.prefs.negative.trim() ? "\nAVOID: " + S.prefs.negative.trim() : "") + "\nOutput one image, no text.";
+  call("generate", JSON.stringify({ op:"edit", target:k, model:currentModel(), size:currentSize(), aspect:d ? nearestAspect(d.w, d.h) : S.prefs.aspect,
+    maskBase64:has ? exportMask() : "", prompt:pr, reference:null, note:(has ? "[vùng] " : "") + text }));
+}
+function makeThumb(id, img){ var im = new Image(); im.onload = function(){ var c = document.createElement("canvas"), s = 260 / Math.max(im.naturalWidth, im.naturalHeight); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); call("saveThumb", JSON.stringify({ id:id, data:c.toDataURL("image/jpeg", 0.8) })); }; im.src = dataUrl(img); }
+var busyStart = 0, busyTimer = null;
+function setBusyUI(b, label){
+  S.busy = b; $("busy").classList.toggle("show", b); clearInterval(busyTimer);
+  if (b) { $("busyLabel").textContent = label || "Đang xử lý…"; if (!busyStart) busyStart = Date.now(); tick(); busyTimer = setInterval(tick, 500); }
+  else busyStart = 0;
+  render();
+}
+function tick(){ var s = Math.floor((Date.now() - busyStart) / 1000); $("timer").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+
+// =================== Scenes & aspect ===================
+function renderScenes(){
+  var box = $("sceneList"); box.innerHTML = "";
+  if (!S.scenes.length) { box.innerHTML = '<div class="hint" style="font-size:11.5px;color:var(--muted2);text-align:center;padding:10px">Model chưa có Scene. Bấm "＋ Tạo" để lưu góc nhìn hiện tại.</div>'; return; }
+  S.scenes.forEach(function(sc){
+    var el = document.createElement("div"); el.className = "scene" + (sc.index === S.sceneActive ? " on" : "");
+    var img = document.createElement("div"); img.className = "img";
+    var pv = S.scenePrev[sc.index]; if (pv) img.style.backgroundImage = "url(data:image/png;base64," + pv + ")"; else img.textContent = "Chưa có preview";
+    var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = sc.name || ("Scene " + (sc.index + 1));
+    var ck = document.createElement("span"); ck.className = "ck"; ck.textContent = "✓";
+    var ord = document.createElement("span"); ord.className = "ord"; var pi = S.picked.indexOf(sc.index); ord.textContent = pi >= 0 ? String(pi + 1) : "";
+    if (pi >= 0) el.classList.add("picked");
+    el.appendChild(img); el.appendChild(nm); el.appendChild(ck); el.appendChild(ord);
+    el.addEventListener("click", function(){
+      if (S.busy) return;
+      if (S.batchMode) { var k = S.picked.indexOf(sc.index); if (k >= 0) S.picked.splice(k, 1); else S.picked.push(sc.index); renderScenes(); updateBatchBar(); return; }
+      S.sceneActive = sc.index; renderScenes(); call("selectScene", String(sc.index));
+    });
+    box.appendChild(el);
+  });
+}
+// =================== Render nhiều góc ===================
+function updateBatchBar(){
+  $("sceneList").parentNode.classList.toggle("batchmode", S.batchMode);
+  $("btnBatch").classList.toggle("on", S.batchMode);
+  $("btnBatchGo").textContent = "Render " + S.picked.length + " góc";
+  $("btnBatchGo").disabled = !S.picked.length || S.busy;
+  var c = COST[currentModel()], sz = S.prefs.size;
+  $("batchCost").textContent = c && c[sz] && S.picked.length ? "Ước tính ≈ $" + (c[sz] * S.picked.length).toFixed(2) + " (" + S.picked.length + " × " + sz + ")" : "Thứ tự render theo thứ tự bạn chọn.";
+}
+function sceneName(i){ var sc = S.scenes.filter(function(s){ return s.index === i; })[0]; return sc ? (sc.name || "Scene " + (i + 1)) : "Scene " + (i + 1); }
+function startBatch(){
+  if (S.busy || needKey()) return;
+  if (!S.picked.length) { toast("Hãy chọn ít nhất một Scene.", true); return; }
+  if (S.prefs.mode !== "render") { S.prefs.mode = "render"; applyMode(); }
+  S.batch = { queue:S.picked.slice(), i:0, anchor:null, useAnchor:$("batchAnchor").checked, done:0 };
+  nextBatch();
+}
+function nextBatch(){
+  var b = S.batch; if (!b) return;
+  if (b.i >= b.queue.length) { toast("Đã render xong " + b.done + " góc. Xem tất cả trong History."); S.batch = null; setBusyUI(false); updateBatchBar(); return; }
+  var idx = b.queue[b.i];
+  setBusyUI(true, "Góc " + (b.i + 1) + "/" + b.queue.length + " · " + sceneName(idx) + " · đang chụp…");
+  S.sceneActive = idx; renderScenes();
+  call("batchCapture", String(idx));
+}
+function batchGenerate(){
+  var b = S.batch, idx = b.queue[b.i], prompt = buildPrompt();
+  if (b.useAnchor && b.anchor) prompt += "\nCONSISTENCY: IMAGE C is the first render of this multi-angle set of the same project. Match IMAGE C exactly in materials, colors, lighting direction, time of day, weather, sky, vegetation, entourage style and color grading. Only the viewpoint differs: follow the camera and geometry of IMAGE A.";
+  call("generate", JSON.stringify({ op:"render", target:"source", model:currentModel(), size:S.prefs.size, aspect:S.prefs.aspect, prompt:prompt,
+    reference:refPayload(), anchor:(b.useAnchor && b.anchor) ? { mime:b.anchor.mime, data:b.anchor.data } : null,
+    note:"Nhiều góc " + (b.i + 1) + "/" + b.queue.length + ": " + sceneName(idx), settings:settingsSnapshot() }));
+}
+function renderAspects(){
+  var gbox = $("aspectGrid"); gbox.innerHTML = "";
+  S.aspects.forEach(function(a){ var b = document.createElement("button"); b.textContent = a; b.classList.toggle("on", a === S.prefs.aspect);
+    b.addEventListener("click", function(){ S.prefs.aspect = a; renderAspects(); savePrefs(); pushAspect(); }); gbox.appendChild(b); });
+}
+function pushAspect(){ call("setAspect", JSON.stringify({ aspect:S.prefs.aspect, showFrame:S.prefs.showFrame })); }
+
+// =================== History ===================
+var OPL = { render:"Render", flow:"Flow", view:"Góc nhìn", sync:"Đồng bộ", upscale:"Nâng cấp", plan:"2D→3D", edit:"Chỉnh sửa" };
+function renderHistory(){
+  var items = S.history.filter(function(it){ return !S.prefs.favOnly || it.favorite; });
+  var box = $("hlist"); box.innerHTML = ""; $("hcount").textContent = S.history.length;
+  $("btnFav").classList.toggle("on", !!S.prefs.favOnly);
+  if (!items.length) { box.innerHTML = '<div class="hint" style="grid-column:1/-1;text-align:center;color:var(--muted2);font-size:11.5px;padding:14px">' + (S.prefs.favOnly ? "Chưa có ảnh yêu thích." : "Chưa có ảnh render trong lịch sử.") + "</div>"; return; }
+  items.forEach(function(it){
+    var el = document.createElement("div"); el.className = "hitem" + (it.id === S.resultId ? " active" : "");
+    el.title = [it.createdAt, it.model, it.size, it.note].filter(Boolean).join(" · ");
+    if (it.thumb) { var im = document.createElement("img"); im.src = "data:image/jpeg;base64," + it.thumb; el.appendChild(im); }
+    else { var ph = document.createElement("div"); ph.className = "ph"; ph.textContent = OPL[it.op] || "Ảnh"; el.appendChild(ph); }
+    var tg = document.createElement("span"); tg.className = "tag"; tg.textContent = (OPL[it.op] || "") + " " + (it.size || ""); el.appendChild(tg);
+    if (it.favorite) { var st = document.createElement("span"); st.className = "star"; st.textContent = "★"; el.appendChild(st); }
+    el.addEventListener("click", function(){ if (!S.busy) call("openHistory", it.id); });
+    el.addEventListener("contextmenu", function(e){ e.preventDefault(); openMenu(e.clientX, e.clientY, it); });
+    box.appendChild(el);
+  });
+}
+var menuItem = null;
+function openMenu(x, y, it){ menuItem = it; var m = $("menu"); m.style.display = "block"; var r = m.getBoundingClientRect(); m.style.left = Math.min(x, innerWidth - r.width - 8) + "px"; m.style.top = Math.min(y, innerHeight - r.height - 8) + "px"; }
+document.addEventListener("click", function(e){ if (!e.target.closest("#menu")) $("menu").style.display = "none"; });
+$("menu").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if (!b || !menuItem) return; $("menu").style.display = "none";
+  var id = menuItem.id;
+  ({ open:function(){ call("openHistory", id); }, source:function(){ call("historyAsSource", id); }, reference:function(){ call("historyAsReference", id); },
+     fav:function(){ call("toggleFavorite", id); }, save:function(){ call("saveHistoryAs", id); },
+     "delete":function(){ if (confirm("Xóa ảnh này khỏi lịch sử?")) call("deleteHistory", id); } })[b.dataset.a]();
+});
+
+// =================== Presets ===================
+function presetData(){ return { mode:S.prefs.mode, type:S.prefs.type, v:S.prefs.v, refMode:S.prefs.refMode, refCustom:S.prefs.refCustom, extra:S.prefs.extra, override:S.prefs.override, negative:S.prefs.negative, size:S.prefs.size, model:S.prefs.model, customModel:S.prefs.customModel, aspect:S.prefs.aspect }; }
+function renderPresets(p){
+  $("presetDir").textContent = "Lưu tại: " + (p.dir || "");
+  var box = $("plist"); box.innerHTML = "";
+  if (!p.items.length) { box.innerHTML = '<div class="hint" style="color:var(--muted2)">Chưa có Preset nào được lưu.</div>'; return; }
+  p.items.forEach(function(it){
+    var el = document.createElement("div"); el.className = "pitem";
+    el.innerHTML = '<div class="n"><b></b><small></small></div>';
+    el.querySelector("b").textContent = it.name; el.querySelector("small").textContent = "Cập nhật " + it.updatedAt;
+    [["Tải", function(){ call("loadPreset", it.name); closeModal("mPresets"); }],
+     ["Ghi đè", function(){ if (confirm("Ghi đè Preset \"" + it.name + "\" bằng thiết lập hiện tại?")) call("savePreset", JSON.stringify({ name:it.name, data:presetData() })); }],
+     ["Xóa", function(){ if (confirm("Xóa Preset \"" + it.name + "\"?")) call("deletePreset", it.name); }]].forEach(function(a){
+      var b = document.createElement("button"); b.className = "btn sm"; b.textContent = a[0]; b.addEventListener("click", a[1]); el.appendChild(b);
+    });
+    box.appendChild(el);
+  });
+}
+
+// =================== Annotation (ghi chú ảnh tham chiếu) ===================
+var ann = { img:null, items:[], tool:"text", drag:null };
+var actx = $("annCanvas").getContext("2d");
+function openAnnot(){
+  if (!S.reference) { toast("Hãy chọn ảnh tham chiếu trước.", true); return; }
+  var src = S.refOriginal || S.reference, im = new Image();
+  im.onload = function(){ ann.img = im; var c = $("annCanvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; ann.items = S.annItems ? JSON.parse(JSON.stringify(S.annItems)) : []; drawAnn(); openModal("mAnnot"); };
+  im.src = dataUrl(src);
+}
+function annScale(){ var c = $("annCanvas"); return c.width / c.getBoundingClientRect().width; }
+function annPt(e){ var r = $("annCanvas").getBoundingClientRect(), f = annScale(); return { x:(e.clientX - r.left) * f, y:(e.clientY - r.top) * f }; }
+function drawAnn(preview){
+  var c = $("annCanvas"); actx.clearRect(0, 0, c.width, c.height); if (ann.img) actx.drawImage(ann.img, 0, 0);
+  var list = ann.items.slice(); if (preview) list.push(preview);
+  list.forEach(function(it, i){
+    var n = i + 1, fs = it.size;
+    actx.lineWidth = Math.max(2, fs / 8); actx.strokeStyle = it.color; actx.fillStyle = it.color;
+    if (it.kind === "rect") {
+      if (it.fill) { actx.globalAlpha = 0.22; actx.fillRect(it.x, it.y, it.w, it.h); actx.globalAlpha = 1; }
+      actx.strokeRect(it.x, it.y, it.w, it.h);
+    }
+    if (it.text !== undefined) {
+      var tx = it.kind === "rect" ? it.x + 6 : it.x, ty = it.kind === "rect" ? it.y + fs + 4 : it.y;
+      actx.font = "bold " + fs + "px Segoe UI, Arial"; var label = n + ". " + it.text, w = actx.measureText(label).width;
+      actx.fillStyle = "rgba(255,255,255,.85)"; actx.fillRect(tx - 4, ty - fs, w + 8, fs * 1.3);
+      actx.fillStyle = it.color; actx.fillText(label, tx, ty);
+      if (it.kind === "text") { actx.beginPath(); actx.arc(it.x - fs * 0.5, it.y - fs * 0.35, fs * 0.22, 0, Math.PI * 2); actx.fill(); }
+    }
+  });
+  $("annList").innerHTML = ann.items.map(function(it){ return "<li>" + (it.kind === "rect" ? "[vùng] " : "") + it.text.replace(/</g, "&lt;") + "</li>"; }).join("");
+}
+function askText(def){ var t = prompt("Nội dung ghi chú (VD: đổi sàn thành gỗ sồi):", def || ""); return t === null ? null : t.trim(); }
+$("annCanvas").addEventListener("pointerdown", function(e){
+  var p = annPt(e), base = { color:$("annColor").value, size:+$("annSize").value * annScale() / 1.2 };
+  if (ann.tool === "text") {
+    var t = askText(); if (!t) return;
+    ann.items.push({ kind:"text", x:p.x, y:p.y, text:t, color:base.color, size:base.size }); drawAnn(); return;
+  }
+  ann.drag = { x0:p.x, y0:p.y, base:base }; $("annCanvas").setPointerCapture(e.pointerId);
+});
+$("annCanvas").addEventListener("pointermove", function(e){
+  if (!ann.drag) return; var p = annPt(e), d = ann.drag;
+  drawAnn({ kind:"rect", x:Math.min(d.x0, p.x), y:Math.min(d.y0, p.y), w:Math.abs(p.x - d.x0), h:Math.abs(p.y - d.y0), color:d.base.color, size:d.base.size, fill:$("annFill").checked });
+});
+$("annCanvas").addEventListener("pointerup", function(e){
+  if (!ann.drag) return; var p = annPt(e), d = ann.drag; ann.drag = null;
+  var r = { kind:"rect", x:Math.min(d.x0, p.x), y:Math.min(d.y0, p.y), w:Math.abs(p.x - d.x0), h:Math.abs(p.y - d.y0), color:d.base.color, size:d.base.size, fill:$("annFill").checked };
+  if (r.w < 8 || r.h < 8) { drawAnn(); return; }
+  var t = askText(); if (!t) { drawAnn(); return; } r.text = t; ann.items.push(r); drawAnn();
+});
+$("annTool").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; ann.tool = b.dataset.v; qa("#annTool button").forEach(function(x){ x.classList.toggle("on", x === b); }); });
+$("annUndo").addEventListener("click", function(){ ann.items.pop(); drawAnn(); });
+$("annClear").addEventListener("click", function(){ ann.items = []; drawAnn(); });
+$("annApply").addEventListener("click", function(){
+  if (!S.refOriginal) S.refOriginal = S.reference;
+  S.annItems = JSON.parse(JSON.stringify(ann.items));
+  S.annNotes = ann.items.map(function(it){ return { kind:it.kind, text:it.text }; });
+  S.prefs.annToPrompt = $("annToPrompt").checked;
+  if (ann.items.length) { drawAnn(); S.reference = { mime:"image/jpeg", data:$("annCanvas").toDataURL("image/jpeg", 0.92).split(",")[1], label:"Ảnh tham chiếu có ghi chú" }; }
+  else { S.reference = S.refOriginal; }
+  if (ann.items.length && S.prefs.refMode !== "notes" && S.prefs.refMode !== "custom") { S.prefs.refMode = "notes"; $("refMode").value = "notes"; $("refCustom").hidden = true; }
+  setRefTile(); closeModal("mAnnot"); onChange();
+  toast(ann.items.length ? "Đã áp dụng " + ann.items.length + " ghi chú lên ảnh tham chiếu." : "Đã bỏ ghi chú.");
+});
+
+// =================== Video ===================
+var V_PRESETS = [
+  ["Tiến chậm vào", "Slow, smooth dolly-in camera move toward the building."],
+  ["Lia ngang", "Slow cinematic lateral camera pan from left to right."],
+  ["Quay quanh", "Smooth orbit of the camera around the subject, about 30 degrees."],
+  ["Drone bay lên", "Drone camera slowly rising and tilting down to reveal the project."],
+  ["Lùi ra xa", "Slow dolly-out revealing more of the surroundings."],
+  ["Ngày → đêm", "Static camera; timelapse of light changing from late afternoon to blue hour, lights turning on."],
+  ["Cảnh sống động", "Mostly static camera; gentle life: leaves moving in the breeze, a few people walking, soft clouds drifting."]
+];
+function videoImage(){ return (S.view === "source" || !S.result) ? S.source : S.result; }
+function openVideo(){
+  if (!S.prefs.videoEnabled) return;
+  var img = videoImage();
+  if (!img) { toast("Hãy render hoặc mở một ảnh trước khi tạo video.", true); return; }
+  $("vSrcImg").src = dataUrl(img); $("vSrcImg").hidden = false; $("vPlayer").hidden = true; $("vPlayer").removeAttribute("src");
+  var k = shown(), d = S.dims[k]; $("vAspect").value = d && d.h > d.w ? "9:16" : "16:9";
+  $("vInfo").textContent = "Ảnh đầu vào: " + (img === S.result ? "ảnh AI Render đang xem" : "ảnh SketchUp / ảnh nguồn");
+  $("vRes").value = S.prefs.vRes || "720p";
+  if (!$("vPrompt").value) $("vPrompt").value = S.prefs.vPrompt || V_PRESETS[0][1];
+  $("vSave").disabled = true; S.lastVideo = null;
+  call("listVideos"); openModal("mVideo");
+}
+function renderVideoPresets(){
+  var box = $("vPresets"); box.innerHTML = "";
+  V_PRESETS.forEach(function(p){ var b = document.createElement("button"); b.textContent = p[0]; b.title = p[1];
+    b.addEventListener("click", function(){ $("vPrompt").value = p[1]; S.prefs.vPrompt = p[1]; savePrefs(); }); box.appendChild(b); });
+}
+function goVideo(){
+  if (S.busy || needKey()) return;
+  var text = $("vPrompt").value.trim(); if (!text) { toast("Hãy mô tả chuyển động.", true); return; }
+  if ($("vKeep").checked) text += "\nKeep the architecture, proportions and materials exactly as in the image; no morphing or distortion of the building. Realistic, stable motion.";
+  call("generateVideo", JSON.stringify({ target:videoImage() === S.result ? "result" : "source", prompt:text, model:(S.prefs.videoModel || "").trim(), aspect:$("vAspect").value, resolution:$("vRes").value }));
+}
+function renderVideos(p){
+  var box = $("vList"); box.innerHTML = "";
+  if (!p.items.length) { box.innerHTML = '<div class="hint" style="font-size:11.5px;color:var(--muted2)">Chưa có video nào.</div>'; return; }
+  p.items.forEach(function(v){ var el = document.createElement("div"); el.className = "vitem";
+    el.innerHTML = '<span>🎬</span><span class="n"></span><small style="color:var(--muted2)"></small>';
+    el.querySelector(".n").textContent = v.createdAt + (v.prompt ? " · " + v.prompt : ""); el.querySelector("small").textContent = v.sizeMb + " MB";
+    el.addEventListener("click", function(){ playVideo(v); }); box.appendChild(el); });
+}
+function playVideo(v){ S.lastVideo = v; $("vSrcImg").hidden = true; var pl = $("vPlayer"); pl.hidden = false; pl.src = v.url; pl.play && pl.play().catch(function(){}); $("vSave").disabled = false; }
+function applyVideoToggle(){
+  $("btnVideo").hidden = !S.prefs.videoEnabled; $("optVideo").checked = !!S.prefs.videoEnabled;
+  $("videoModelRow").hidden = !S.prefs.videoEnabled; $("videoModel").value = S.prefs.videoModel || "";
+}
+
+function askConfirm(msg, fn){ try { if (window.confirm(msg)) fn(); } catch (e) { fn(); } }
+// =================== Góc nhìn mới (từ một ảnh) ===================
+var ANGLES = [
+  ["l15","Xoay trái 15°","orbit the camera about 15 degrees to the left around the subject, same height",0],
+  ["l30","Xoay trái 30°","orbit the camera about 30 degrees to the left around the subject, same height",0],
+  ["l45","Xoay trái 45°","orbit the camera about 45 degrees to the left around the subject",1],
+  ["r15","Xoay phải 15°","orbit the camera about 15 degrees to the right around the subject, same height",0],
+  ["r30","Xoay phải 30°","orbit the camera about 30 degrees to the right around the subject, same height",0],
+  ["r45","Xoay phải 45°","orbit the camera about 45 degrees to the right around the subject",1],
+  ["up","Nâng cao camera","raise the camera to about 6 m height, looking slightly down at the subject",0],
+  ["bird","Góc chim bay","aerial bird's-eye view from about 45 degrees above the subject",1],
+  ["eye","Tầm mắt người","eye-level view from 1.6 m height, natural 35mm lens",0],
+  ["close","Cận cảnh chi tiết","close-up view of the most important architectural detail or the entrance",0],
+  ["wide","Lùi xa toàn cảnh","pull the camera back for a wider shot showing more of the surroundings",0],
+  ["rev","Nhìn ngược lại","reverse view from the opposite side, looking back toward where the original camera stood",2]
+];
+var RISK = ["", "lệch vừa", "lệch nhiều"];
+function viewPicked(){ if (!S.prefs.viewsPicked) S.prefs.viewsPicked = ["l30","r30","bird"]; return S.prefs.viewsPicked; }
+function renderViews(){
+  var box = $("viewList"); box.innerHTML = ""; var picked = viewPicked();
+  ANGLES.forEach(function(a){
+    var el = document.createElement("label"); el.className = "vrow" + (picked.indexOf(a[0]) >= 0 ? " on" : "");
+    var ck = document.createElement("input"); ck.type = "checkbox"; ck.checked = picked.indexOf(a[0]) >= 0;
+    ck.addEventListener("change", function(){ var p = viewPicked(), k = p.indexOf(a[0]); if (ck.checked && k < 0) p.push(a[0]); if (!ck.checked && k >= 0) p.splice(k, 1); savePrefs(); renderViews(); });
+    var t = document.createElement("span"); t.textContent = a[1];
+    el.appendChild(ck); el.appendChild(t);
+    if (a[3]) { var r = document.createElement("small"); r.className = "risk"; r.textContent = RISK[a[3]]; el.appendChild(r); }
+    box.appendChild(el);
+  });
+  qa("#viewFree button").forEach(function(b){ b.classList.toggle("on", b.dataset.v === (S.prefs.viewFree || "safe")); });
+  $("viewAnchor").checked = S.prefs.viewAnchor !== false;
+  updateViewsBtn();
+}
+function viewQueue(){
+  var q = ANGLES.filter(function(a){ return viewPicked().indexOf(a[0]) >= 0; }).map(function(a){ return { label:a[1], en:a[2] }; });
+  var c = $("viewCustom").value.trim(); if (c) q.push({ label:"Góc tự mô tả", en:c });
+  return q;
+}
+function updateViewsBtn(){
+  var n = viewQueue().length; $("btnViewsGo").textContent = "Tạo " + n + " góc nhìn"; $("btnViewsGo").disabled = !n || S.busy;
+  var c = COST[currentModel()], sz = S.prefs.size;
+  $("viewsCost").textContent = c && c[sz] && n ? "Ước tính ≈ $" + (c[sz] * n).toFixed(2) + " (" + n + " × " + sz + ")" : "Gốc là ảnh đang xem trong khung.";
+}
+function viewPrompt(v, anchor){
+  var free = S.prefs.viewFree === "free", L = [];
+  L.push("IMAGE A shows an architectural project. Create a new photograph of exactly the same project from a different viewpoint: " + v.en + " (the description may be in Vietnamese).");
+  L.push("Keep the identical design: same massing, proportions, facade or interior elements, openings, materials, colors, furniture and landscaping, plus the same lighting, time of day, weather and color grading.");
+  L.push("Areas not visible in IMAGE A must be plausible continuations of the visible design language. Do not add new buildings, floors or major elements.");
+  L.push(free ? "You may adjust composition freely to make a strong photograph from the new viewpoint." : "Prefer a modest, safe camera change; faithfulness to IMAGE A is more important than a dramatic new angle.");
+  if (anchor) L.push("IMAGE C is the first new view of this set: match its look and details exactly where they overlap.");
+  if (S.prefs.extra.trim()) L.push("ADDITIONAL REQUEST (may be in Vietnamese): " + S.prefs.extra.trim());
+  if (S.prefs.negative.trim()) L.push("AVOID: " + S.prefs.negative.trim());
+  L.push("Output one photorealistic image, no text, no watermark, no borders.");
+  return L.join("\n");
+}
+function startViews(){
+  if (S.busy || needKey()) return;
+  var base = (S.view !== "source" && S.result) ? S.result : (S.source || S.result);
+  if (!base) { toast("Hãy tải ảnh hoặc render trước, ảnh đang xem sẽ là ảnh gốc.", true); return; }
+  var q = viewQueue(); if (!q.length) { toast("Hãy chọn ít nhất một góc nhìn.", true); return; }
+  var d = S.dims[base === S.result ? "result" : "source"];
+  S.vbatch = { q:q, i:0, base:{ mime:base.mime, data:base.data }, aspect:d ? nearestAspect(d.w, d.h) : S.prefs.aspect, anchor:null, useAnchor:$("viewAnchor").checked, done:0 };
+  nextView();
+}
+function nextView(){
+  var b = S.vbatch; if (!b) return;
+  if (b.i >= b.q.length) { toast("Đã tạo xong " + b.done + " góc nhìn. Xem tất cả trong History."); S.vbatch = null; setBusyUI(false); updateViewsBtn(); return; }
+  var v = b.q[b.i], anchor = b.useAnchor && b.anchor ? b.anchor : null;
+  setBusyUI(true, "Góc nhìn " + (b.i + 1) + "/" + b.q.length + " · " + v.label);
+  call("generate", JSON.stringify({ op:"view", baseImage:b.base, anchor:anchor ? { mime:anchor.mime, data:anchor.data } : null, model:currentModel(), size:S.prefs.size, aspect:b.aspect, prompt:viewPrompt(v, !!anchor), note:"Góc nhìn mới: " + v.label }));
+}
+$("viewFree").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; S.prefs.viewFree = b.dataset.v; savePrefs(); renderViews(); });
+$("viewAnchor").addEventListener("change", function(){ S.prefs.viewAnchor = this.checked; savePrefs(); });
+$("viewCustom").addEventListener("input", updateViewsBtn);
+$("btnViewsGo").addEventListener("click", startViews);
+// ---- Tải ảnh: kéo thả và dán ----
+function firstImage(list){ for (var i = 0; i < (list || []).length; i++) { var f = list[i].getAsFile ? list[i].getAsFile() : list[i]; if (f && /^image\//.test(f.type)) return f; } return null; }
+["dragenter","dragover"].forEach(function(ev){ $("viewer").addEventListener(ev, function(e){ e.preventDefault(); $("viewer").classList.add("drag"); }); });
+["dragleave","drop"].forEach(function(ev){ $("viewer").addEventListener(ev, function(e){ e.preventDefault(); $("viewer").classList.remove("drag"); }); });
+$("viewer").addEventListener("drop", function(e){ var f = firstImage(e.dataTransfer.files); if (f) window.AIRWebUpload(f, "source"); });
+[["srcTile","source"],["refTile","reference"]].forEach(function(t){
+  $(t[0]).addEventListener("dragover", function(e){ e.preventDefault(); });
+  $(t[0]).addEventListener("drop", function(e){ e.preventDefault(); e.stopPropagation(); var f = firstImage(e.dataTransfer.files); if (f) window.AIRWebUpload(f, t[1]); });
+});
+document.addEventListener("paste", function(e){ if (/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; var f = firstImage(e.clipboardData && e.clipboardData.items); if (f) { window.AIRWebUpload(f, "source"); toast("Đã dán ảnh làm ảnh nguồn."); } });
+$("btnExportPresets").addEventListener("click", function(){ call("exportPresets"); });
+$("btnImportPresets").addEventListener("click", function(){ $("presetFile").click(); });
+$("presetFile").addEventListener("change", function(){ var f = this.files[0]; this.value = ""; if (!f) return; var fr = new FileReader(); fr.onload = function(){ call("importPresets", String(fr.result)); }; fr.readAsText(f); });
+$("btnClearHistory").addEventListener("click", function(){ askConfirm("Xóa toàn bộ lịch sử ảnh trong trình duyệt này? Ảnh yêu thích ★ được giữ lại.", function(){ call("clearHistory"); }); });
+
+// =================== Google Flow (bán tự động) ===================
+var FLOW_URL = "https://labs.google/fx/tools/flow";
+function flowPrompt(kind){
+  if (kind === "video") { var v = (S.prefs.vPrompt || "Slow, smooth dolly-in camera move toward the building."); return v + "\nKeep the architecture, proportions and materials exactly as in the image; no morphing or distortion of the building. Realistic, stable motion."; }
+  return buildPrompt();
+}
+function openFlow(){
+  S.flowKind = S.flowKind || "image";
+  qa("#fKind button").forEach(function(b){ b.classList.toggle("on", b.dataset.v === S.flowKind); });
+  $("fPrompt").value = flowPrompt(S.flowKind); $("fSaveInfo").textContent = "";
+  openModal("mFlow");
+}
+function copyText(t){
+  function legacy(){ var ta = $("fPrompt"); ta.focus(); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} toast(ok ? "Đã chép prompt. Dán vào Flow bằng Ctrl+V." : "Không tự chép được, hãy bôi đen rồi nhấn Ctrl+C.", !ok); }
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(function(){ toast("Đã chép prompt. Dán vào Flow bằng Ctrl+V."); }, legacy); return; } } catch (e) {}
+  legacy();
+}
+function flowFile(f){
+  if (!f) return;
+  var isVid = /^video\/mp4$/.test(f.type) || /\.mp4$/i.test(f.name), isImg = /^image\/(png|jpeg|webp)$/.test(f.type);
+  if (!isVid && !isImg) { toast("Chỉ nhận ảnh PNG/JPG/WEBP hoặc video MP4.", true); return; }
+  if (f.size > 200 * 1024 * 1024) { toast("Tệp lớn hơn 200 MB.", true); return; }
+  var fr = new FileReader();
+  fr.onload = function(){ call("flowImportData", JSON.stringify({ name:f.name, mime:isVid ? "video/mp4" : f.type, data:String(fr.result).split(",")[1] })); };
+  fr.readAsDataURL(f);
+}
+$("btnFlow").addEventListener("click", openFlow);
+$("fKind").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; S.flowKind = b.dataset.v; qa("#fKind button").forEach(function(x){ x.classList.toggle("on", x === b); }); $("fPrompt").value = flowPrompt(S.flowKind); });
+$("fCopy").addEventListener("click", function(){ copyText($("fPrompt").value); });
+$("fSave").addEventListener("click", function(){
+  var img = (S.flowKind === "video" && S.result) ? S.result : null;
+  call("flowPrepare", JSON.stringify({ kind:S.flowKind || "image", useResult:!!img, reference:(S.reference && S.prefs.refMode !== "none" && S.flowKind !== "video") ? { mime:S.reference.mime, data:S.reference.data } : null }));
+});
+$("fOpen").addEventListener("click", function(){ call("openUrl", FLOW_URL); });
+$("fImport").addEventListener("click", function(e){ e.stopPropagation(); call("flowImport"); });
+["dragenter","dragover"].forEach(function(ev){ $("fDrop").addEventListener(ev, function(e){ e.preventDefault(); $("fDrop").classList.add("drag"); }); });
+["dragleave","drop"].forEach(function(ev){ $("fDrop").addEventListener(ev, function(e){ e.preventDefault(); $("fDrop").classList.remove("drag"); }); });
+$("fDrop").addEventListener("drop", function(e){ flowFile(e.dataTransfer.files && e.dataTransfer.files[0]); });
+
+// =================== Modals ===================
+function openModal(id){ $(id).classList.add("show"); }
+function closeModal(id){ $(id).classList.remove("show"); }
+qa(".modal").forEach(function(m){ m.addEventListener("click", function(e){ if (e.target === m || e.target.hasAttribute("data-close")) closeModal(m.id); }); });
+function setKey(p){ S.hasKey = !!p.hasKey; $("keyPill").classList.toggle("ok", S.hasKey); $("keyText").textContent = S.hasKey ? "API key " + (p.keyHint || "") + (p.keyFromEnv ? " (biến môi trường)" : "") : "Chưa có API key"; $("curKey").textContent = S.hasKey ? "— đang dùng " + (p.keyHint || "") : ""; }
+function setRefTile(){ var t = $("refTile"); t.classList.toggle("has", !!S.reference); t.style.backgroundImage = S.reference ? "url(" + dataUrl(S.reference) + ")" : ""; }
+function setSrcTile(){ var t = $("srcTile"); t.classList.toggle("has", !!S.source); t.style.backgroundImage = S.source ? "url(" + dataUrl(S.source) + ")" : ""; }
+
+// =================== Receive ===================
+var H = {
+  init:function(p){
+    $("ver").textContent = "Bản web · Gemini API · v" + p.version;
+    if (p.aspects) S.aspects = p.aspects;
+    if (p.prefs) for (var k in p.prefs) if (p.prefs.hasOwnProperty(k)) S.prefs[k] = p.prefs[k];
+    if (!S.prefs.v) S.prefs.v = {};
+    $("histDir").value = p.historyDir || "";
+    setKey(p); applyPrefs(); pushAspect();
+    if (!p.hasKey) openModal("mSettings");
+  },
+  apiKey:function(p){ setKey(p); $("keyInput").value = ""; toast(p.hasKey ? "Đã lưu API key." : "Đã xóa API key."); },
+  keyTest:function(p){
+    var l = $("mlist"); l.style.display = "block"; l.innerHTML = "";
+    p.models.forEach(function(m){ var d = document.createElement("div"); d.textContent = "✓ " + m.id + " — " + m.label;
+      d.addEventListener("click", function(){ if (!qa("#model option").some(function(o){ return o.value === m.id; })) { var o = document.createElement("option"); o.value = m.id; o.textContent = m.label; $("model").insertBefore(o, $("model").lastChild); }
+        $("model").value = m.id; S.prefs.model = m.id; $("customModel").hidden = true; updateCost(); savePrefs(); toast("Đã chọn " + m.id); });
+      l.appendChild(d); });
+    toast("API key hoạt động. Tìm thấy " + p.models.length + " model tạo ảnh.");
+  },
+  scenes:function(p){ S.scenes = p.scenes || []; S.sceneActive = p.active; var ok = S.scenes.map(function(s){ return s.index; }); S.picked = S.picked.filter(function(i){ return ok.indexOf(i) >= 0; }); renderScenes(); updateBatchBar(); },
+  sceneSelected:function(){},
+  scenePreview:function(p){ S.scenePrev[p.index] = p.data; renderScenes(); },
+  scenePreviewsDone:function(){ $("btnScenePrev").disabled = false; },
+  source:function(p){
+    S.source = p.image; S.dims.source = null; setSrcTile();
+    if (p.image) { loadDims("source", p.image); if (S.view !== "compare") S.view = "source"; }
+    if (p.purpose === "sync" && S.pendingSync) { S.pendingSync = false; sendSync(); }
+    if (/^batch:/.test(p.purpose || "") && S.batch) { $("busyLabel").textContent = "Góc " + (S.batch.i + 1) + "/" + S.batch.queue.length + " · " + sceneName(S.batch.queue[S.batch.i]) + " · đang render…"; batchGenerate(); }
+    render();
+  },
+  reference:function(p){ S.reference = p.image; S.refOriginal = null; S.annItems = null; S.annNotes = [];
+    if (p.image && S.prefs.refMode === "none") { S.prefs.refMode = "style"; $("refMode").value = "style"; $("refCustom").hidden = true; }
+    setRefTile(); onChange(); },
+  result:function(p){
+    S.result = p.image; S.resultId = p.id; S.dims.result = null; loadDims("result", p.image);
+    S.view = "result"; S.editing = false;
+    var m = p.meta || {}, bits = [(OPL[m.op] || "Kết quả"), m.model, m.size, m.aspect];
+    if (p.seconds) bits.push(p.seconds + " giây"); if (p.tokens) bits.push(p.tokens + " token");
+    $("infoMeta").textContent = bits.filter(Boolean).join(" · "); $("infoText").textContent = p.text || "";
+    if (p.id && !p.fromHistory) makeThumb(p.id, p.image);
+    renderHistory(); render();
+    if (S.vbatch && !p.fromHistory) { if (!S.vbatch.anchor) S.vbatch.anchor = p.image; S.vbatch.done++; S.vbatch.i++; setTimeout(nextView, 300); }
+    if (S.batch && !p.fromHistory) {
+      if (!S.batch.anchor) S.batch.anchor = p.image;
+      S.batch.done++; S.batch.i++;
+      setTimeout(nextBatch, 300);
+    }
+  },
+  busy:function(p){
+    if (!p.busy) S.pendingSync = false;
+    if (S.batch || S.vbatch) { if (p.busy) setBusyUI(true, $("busyLabel").textContent); return; }
+    setBusyUI(p.busy, p.label); updateBatchBar();
+  },
+  video:function(p){ toast("Đã tạo video sau " + p.seconds + " giây: " + p.name); playVideo({ url:p.url, name:p.name }); },
+  videos:function(p){ renderVideos(p); },
+  flowPrepared:function(p){ $("fSaveInfo").textContent = p.message || "Đã lưu."; toast(p.message || "Đã lưu ảnh đầu vào."); },
+  flowImported:function(p){ closeModal("mFlow"); toast(p.kind === "video" ? "Đã nhập video từ Flow. Mở bằng nút 🎬 Video (bật trong Cài đặt) để xem." : "Đã nhập ảnh từ Flow làm kết quả."); },
+  history:function(p){ S.history = p.items || []; renderHistory(); },
+  historyDir:function(p){ $("histDir").value = p.dir; toast("Đã đổi thư mục lịch sử."); },
+  presets:function(p){ renderPresets(p); },
+  presetLoaded:function(p){ var d = p.data || {}; ["mode","type","v","refMode","refCustom","extra","override","negative","size","model","customModel","aspect"].forEach(function(k){ if (d[k] !== undefined) S.prefs[k] = d[k]; });
+    applyPrefs(); pushAspect(); savePrefs(); toast("Đã tải Preset \"" + p.name + "\"."); },
+  notice:function(p){ toast(p.message); },
+  error:function(p){
+    if (S.pendingSync) { S.pendingSync = false; setBusyUI(false); }
+    if (S.vbatch) { var vb = S.vbatch; S.vbatch = null; setBusyUI(false); updateViewsBtn(); toast("Dừng tạo góc nhìn ở góc " + (vb.i + 1) + "/" + vb.q.length + " (đã xong " + vb.done + ").", true); }
+    if (S.batch) { var b = S.batch; S.batch = null; setBusyUI(false); updateBatchBar(); toast("Dừng render nhiều góc ở góc " + (b.i + 1) + "/" + b.queue.length + " (đã xong " + b.done + ").", true); }
+    toast(p.message, true);
+  }
+};
+window.App = { receive:function(n, p){ var h = H[n]; if (h) { try { h(p || {}); } catch (e) { console.error(e); } } } };
+
+// =================== Wire ===================
+function applyPrefs(){
+  var p = S.prefs;
+  fillSel($("refMode"), O.refMode.map(function(o){ return [o[1], o[0]]; }), p.refMode);
+  $("refCustom").value = p.refCustom || ""; $("refCustom").hidden = p.refMode !== "custom";
+  $("extra").value = p.extra || ""; $("override").value = p.override || ""; $("negative").value = p.negative || "";
+  var models = MODELS.slice();
+  if (p.model && p.model !== "__custom" && !MODELS.some(function(m){ return m[0] === p.model; })) models.splice(models.length - 1, 0, [p.model, p.model]);
+  fillSel($("model"), models, p.model); $("customModel").value = p.customModel || ""; $("customModel").hidden = p.model !== "__custom";
+  $("showFrame").checked = p.showFrame !== false;
+  var tg = $("typeGrid"); tg.innerHTML = "";
+  TYPES.forEach(function(t){ var b = document.createElement("button"); b.dataset.v = t[0]; b.textContent = t[1];
+    b.addEventListener("click", function(){ S.prefs.type = t[0]; applyMode(); savePrefs(); }); tg.appendChild(b); });
+  if (p.mode === "sync") p.mode = "render";
+  renderAspects(); applyMode(); renderHistory();
+  $("batchAnchor").checked = p.batchAnchor !== false; applyVideoToggle(); renderVideoPresets(); updateBatchBar(); renderViews();
+}
+$("modes").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; S.prefs.mode = b.dataset.v; applyMode(); savePrefs(); });
+$("refMode").addEventListener("change", function(){ S.prefs.refMode = this.value; $("refCustom").hidden = this.value !== "custom"; if (this.value === "notes" && S.reference && !(S.annItems && S.annItems.length)) openAnnot(); onChange(); });
+$("refCustom").addEventListener("input", function(){ S.prefs.refCustom = this.value; onChange(); });
+["extra","override","negative"].forEach(function(id){ $(id).addEventListener("input", function(){ S.prefs[id] = this.value; onChange(); }); });
+$("model").addEventListener("change", function(){ S.prefs.model = this.value; $("customModel").hidden = this.value !== "__custom"; updateCost(); savePrefs(); });
+$("customModel").addEventListener("input", function(){ S.prefs.customModel = this.value.trim(); updateCost(); savePrefs(); });
+$("size").addEventListener("change", function(){ setTimeout(updateViewsBtn, 0);  if (S.prefs.mode === "upscale") S.prefs.upSize = this.value; else S.prefs.size = this.value; updateCost(); savePrefs(); });
+$("showFrame").addEventListener("change", function(){ S.prefs.showFrame = this.checked; savePrefs(); pushAspect(); });
+$("srcTile").addEventListener("click", function(e){ if (e.target.closest(".acts")) return; call("chooseSource"); });
+$("srcClear").addEventListener("click", function(e){ e.stopPropagation(); call("clearSource"); });
+$("refTile").addEventListener("click", function(e){ if (e.target.closest(".acts")) return; call("chooseReference"); });
+$("refClear").addEventListener("click", function(e){ e.stopPropagation(); S.reference = null; S.refOriginal = null; S.annItems = null; S.annNotes = []; setRefTile(); onChange(); });
+$("refAnnot").addEventListener("click", function(e){ e.stopPropagation(); openAnnot(); });
+$("btnGo").addEventListener("click", go);
+$("btnStop").addEventListener("click", function(){ var hadBatch = !!(S.batch || S.vbatch); S.pendingSync = false; S.batch = null; S.vbatch = null; call("cancel"); setBusyUI(false); updateBatchBar(); if (hadBatch) toast("Đã dừng render nhiều góc."); });
+$("btnBatch").addEventListener("click", function(){ S.batchMode = !S.batchMode; if (S.batchMode && !S.picked.length && S.scenes.length) S.picked = S.scenes.map(function(s){ return s.index; }); renderScenes(); updateBatchBar(); });
+$("batchAll").addEventListener("click", function(){ S.picked = S.scenes.map(function(s){ return s.index; }); renderScenes(); updateBatchBar(); });
+$("batchNone").addEventListener("click", function(){ S.picked = []; renderScenes(); updateBatchBar(); });
+$("batchAnchor").addEventListener("change", function(){ S.prefs.batchAnchor = this.checked; savePrefs(); });
+$("btnBatchGo").addEventListener("click", startBatch);
+$("btnVideo").addEventListener("click", openVideo);
+$("vGo").addEventListener("click", goVideo);
+$("vFolder").addEventListener("click", function(){ call("openVideoFolder"); });
+$("vSave").addEventListener("click", function(){ if (S.lastVideo) call("saveVideoAs", S.lastVideo.name); });
+$("vRes").addEventListener("change", function(){ S.prefs.vRes = this.value; savePrefs(); });
+$("vPrompt").addEventListener("input", function(){ S.prefs.vPrompt = this.value; savePrefs(); });
+$("optVideo").addEventListener("change", function(){ S.prefs.videoEnabled = this.checked; savePrefs(); applyVideoToggle(); toast(this.checked ? "Đã bật tạo video. Nút 🎬 Video hiện ở thanh công cụ khung xem." : "Đã tắt tạo video."); });
+$("videoModel").addEventListener("input", function(){ S.prefs.videoModel = this.value.trim(); savePrefs(); });
+$("btnCapture").addEventListener("click", function(){ call("chooseSource"); });
+$("btnCapture2").addEventListener("click", function(){ call("chooseSource"); });
+$("viewMode").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; S.view = b.dataset.v; render(); });
+$("btnEdit").addEventListener("click", function(){ if (S.view === "compare") S.view = "result"; S.editing = !S.editing; if (S.editing) { var k = shown(); if (S.dims[k]) prepareMask(S.dims[k]); setTimeout(function(){ $("editPrompt").focus(); }, 30); } render(); });
+$("btnUseResult").addEventListener("click", function(){ call("useResultAsSource"); });
+$("btnSave").addEventListener("click", function(){ call("saveResult"); });
+$("btnEraser").addEventListener("click", function(){ erasing = !erasing; this.classList.toggle("on", erasing); });
+$("btnUndo").addEventListener("click", function(){ var s = mUndo.pop(); if (s) mctx.putImageData(s, 0, 0); });
+$("btnClearMask").addEventListener("click", clearMask);
+$("btnApplyEdit").addEventListener("click", doEdit);
+$("editPrompt").addEventListener("keydown", function(e){ if (e.key === "Enter") doEdit(); });
+$("btnScenePrev").addEventListener("click", function(){ this.disabled = true; call("refreshScenePreviews"); });
+$("btnSceneNew").addEventListener("click", function(){ var n = prompt("Tên Scene mới:", "AI Render " + (S.scenes.length + 1)); if (n !== null) call("createScene", n); });
+$("btnSceneUpd").addEventListener("click", function(){ if (S.sceneActive === null || S.sceneActive === undefined) { toast("Hãy chọn một Scene trong danh sách.", true); return; } var sc = S.scenes.filter(function(s){ return s.index === S.sceneActive; })[0]; if (confirm("Cập nhật Scene \"" + (sc ? sc.name : "") + "\" theo góc nhìn hiện tại?")) call("updateScene", String(S.sceneActive)); });
+$("btnFolder").addEventListener("click", function(){ call("openHistoryFolder"); });
+$("btnFav").addEventListener("click", function(){ S.prefs.favOnly = !S.prefs.favOnly; savePrefs(); renderHistory(); });
+$("btnSettings").addEventListener("click", function(){ openModal("mSettings"); });
+$("keyLink").addEventListener("click", function(){ call("openUrl", "https://aistudio.google.com/apikey"); });
+$("keyEye").addEventListener("click", function(){ var i = $("keyInput"); i.type = i.type === "password" ? "text" : "password"; });
+$("keySave").addEventListener("click", function(){ var k = $("keyInput").value.trim(); if (!k) { toast("Hãy dán API key.", true); return; } call("saveApiKey", k); });
+$("keyTest").addEventListener("click", function(){ call("testApiKey", $("keyInput").value.trim()); });
+$("keyClear").addEventListener("click", function(){ if (confirm("Xóa API key đã lưu trên máy này?")) call("clearApiKey"); });
+$("btnChangeDir").addEventListener("click", function(){ call("changeHistoryFolder"); });
+$("btnSavePreset").addEventListener("click", function(){ $("presetName").value = ""; openModal("mSavePreset"); setTimeout(function(){ $("presetName").focus(); }, 30); });
+$("presetSave").addEventListener("click", function(){ var n = $("presetName").value.trim(); if (!n) { toast("Hãy nhập tên Preset.", true); return; } call("savePreset", JSON.stringify({ name:n, data:presetData() })); closeModal("mSavePreset"); });
+$("btnPresets").addEventListener("click", function(){ call("listPresets"); openModal("mPresets"); });
+$("presetNew").addEventListener("click", function(){ closeModal("mPresets"); $("btnSavePreset").click(); });
+document.addEventListener("keydown", function(e){
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); S.editing ? doEdit() : go(); }
+  if (e.key === "Escape") { qa(".modal.show").forEach(function(m){ closeModal(m.id); }); if (S.editing) { S.editing = false; render(); } }
+});
+window.addEventListener("load", function(){ applyPrefs(); render(); renderScenes(); call("ready"); });
+})();
+</script>
+</body>
+</html>
